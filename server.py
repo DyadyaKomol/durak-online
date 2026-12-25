@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Dict, List, Optional
 
 from fastapi import FastAPI, Query, WebSocket, WebSocketDisconnect
-from fastapi.responses import HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, Response
 
 app = FastAPI(title="Durak Online")
 
@@ -52,7 +52,7 @@ class Room:
 
     def start_game(self) -> None:
         self.deck = make_deck()
-        self.trump_suit = self.deck[-1]["suit"] if self.deck else "♠"
+        self.trump_suit = self.deck[0]["suit"] if self.deck else "♠"
         self.table = []
         self.winner = None
         self.attacker_idx = 0
@@ -60,6 +60,23 @@ class Room:
         for p in self.players:
             p.hand = []
         self.draw_cards()
+        # первым ходит игрок с младшим козырем
+        trumps = [(card_val(c), i) for i, p in enumerate(self.players)
+                  for c in p.hand if c["suit"] == self.trump_suit]
+        if trumps:
+            self.attacker_idx = min(trumps)[1]
+
+    def can_play(self, idx: int, card: dict) -> bool:
+        if not self.started or self.winner:
+            return False
+        if idx == self.attacker_idx:
+            defender = self.players[1 - idx]
+            if len(self.table) >= 6 or sum(x["defense"] is None for x in self.table) >= len(defender.hand):
+                return False
+            ranks = {c["rank"] for x in self.table for c in (x["attack"], x["defense"]) if c}
+            return not self.table or card["rank"] in ranks
+        target = next((x for x in self.table if x["defense"] is None), None)
+        return bool(target) and can_beat(target["attack"], card, self.trump_suit)
 
     def draw_cards(self) -> None:
         if len(self.players) < 2:
@@ -84,6 +101,8 @@ class Room:
     def state_for(self, idx: int) -> dict:
         opp = self.players[1 - idx] if len(self.players) == 2 else None
         me = self.players[idx]
+        # по мастям и по старшинству, козыри справа
+        me.hand.sort(key=lambda c: (c["suit"] == self.trump_suit, SUITS.index(c["suit"]), card_val(c)))
         return {
             "room_id": self.room_id,
             "started": self.started,
@@ -91,10 +110,14 @@ class Room:
             "trump_suit": self.trump_suit,
             "table": self.table,
             "my_hand": me.hand,
+            "playable": [self.can_play(idx, c) for c in me.hand],
+            "trump_card": self.deck[0] if self.deck else None,
             "opp_name": opp.name if opp else "Должник",
             "opp_count": len(opp.hand) if opp else 0,
             "is_attacker": self.started and idx == self.attacker_idx and not self.winner,
             "winner": self.winner,
+            "result": (None if not self.winner else "draw" if self.winner == "Ничья"
+                       else "win" if not me.hand else "lose"),
         }
 
 
@@ -115,6 +138,16 @@ async def broadcast(room: Room) -> None:
 async def index() -> HTMLResponse:
     html_path = Path(__file__).with_name("index.html")
     return HTMLResponse(html_path.read_text(encoding="utf-8"))
+
+
+@app.get("/photos/{rank}")
+async def photo(rank: str):
+    if rank in RANKS:
+        for ext in ("jpg", "jpeg", "png"):
+            path = Path(__file__).with_name("photos") / f"{rank}.{ext}"
+            if path.is_file():
+                return FileResponse(path)
+    return Response(status_code=404)
 
 
 @app.websocket("/ws/{room_id}")
@@ -165,6 +198,8 @@ async def ws_endpoint(
                 defender = room.players[defender_idx]
 
                 if action == "restart":
+                    if not room.winner:
+                        continue
                     room.start_game()
                     await broadcast(room)
                     continue
@@ -181,6 +216,9 @@ async def ws_endpoint(
                         if card_idx < 0 or card_idx >= len(attacker.hand):
                             continue
                         if len(room.table) >= 6:
+                            continue
+                        if sum(x["defense"] is None for x in room.table) >= len(defender.hand):
+                            await websocket.send_json({"type": "error", "message": "У соперника не хватит карт"})
                             continue
                         card = attacker.hand[card_idx]
                         ranks_on_table = {
