@@ -6,96 +6,397 @@
   <title>Дурак Онлайн</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
-    * { box-sizing: border-box; user-select: none; }
+    :root {
+      --bg-style: radial-gradient(circle at top, #1f6f43 0%, #0f3b22 75%);
+      --panel-bg: rgba(0, 0, 0, 0.30);
+      --accent: #eab308;
+      --accent-text: #111827;
+      --text: #ffffff;
+      --muted: rgba(255, 255, 255, 0.78);
+    }
+
+    body[data-theme="emerald"] {
+      --bg-style: radial-gradient(circle at top, #1f6f43 0%, #0f3b22 75%);
+      --accent: #eab308;
+    }
+    body[data-theme="royal"] {
+      --bg-style: radial-gradient(circle at top, #1e3a8a 0%, #0b132b 78%);
+      --accent: #38bdf8;
+    }
+    body[data-theme="noir"] {
+      --bg-style: radial-gradient(circle at top, #27272a 0%, #09090b 80%);
+      --accent: #f97316;
+    }
+    body[data-theme="burgundy"] {
+      --bg-style: radial-gradient(circle at top, #7f1d1d 0%, #2b090c 78%);
+      --accent: #fbbf24;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
     body {
-      margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: #14532d; color: #fff; min-height: 100vh;
-      display: flex; flex-direction: column; justify-content: space-between; overflow: hidden;
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg-style);
+      color: var(--text);
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transition: background 0.25s ease;
     }
+
     .lobby {
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      height: 100vh; gap: 14px; padding: 20px; text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100dvh;
+      gap: 12px;
+      padding: 20px;
+      text-align: center;
     }
+
+    .lobby h2 {
+      margin: 0;
+      font-size: 28px;
+      letter-spacing: 0.2px;
+    }
+
+    .subtitle {
+      margin: 0 0 4px;
+      max-width: 340px;
+      font-size: 14px;
+      line-height: 1.45;
+      color: var(--muted);
+    }
+
+    .theme-picker {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+      margin: 4px 0 6px;
+    }
+
+    .theme-btn {
+      padding: 7px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: var(--panel-bg);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .theme-btn.active {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.15);
+    }
+
     input {
-      padding: 12px 16px; border-radius: 10px; border: none; font-size: 16px;
-      text-align: center; width: 220px; text-transform: uppercase;
+      padding: 12px 16px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: #ffffff;
+      color: #111827;
+      font-size: 16px;
+      font-weight: 700;
+      text-align: center;
+      width: min(260px, 85vw);
+      text-transform: uppercase;
+      outline: none;
     }
+
     button {
-      padding: 12px 22px; border-radius: 10px; border: none; font-size: 15px;
-      font-weight: 600; cursor: pointer; background: #eab308; color: #111;
+      padding: 12px 22px;
+      border-radius: 12px;
+      border: none;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      background: var(--accent);
+      color: var(--accent-text);
+      width: min(260px, 85vw);
+      transition: transform 0.1s ease, opacity 0.15s ease;
     }
-    button.secondary { background: #334155; color: #fff; }
-    button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    button:active {
+      transform: scale(0.98);
+    }
+
+    button.secondary {
+      background: rgba(15, 23, 42, 0.72);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    button.small {
+      width: auto;
+      padding: 7px 12px;
+      font-size: 12px;
+      border-radius: 9px;
+    }
+
+    .hint {
+      max-width: 340px;
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    .hint code {
+      background: rgba(0, 0, 0, 0.35);
+      padding: 2px 6px;
+      border-radius: 6px;
+    }
+
+    .game-wrap {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+    }
+
     .top-bar {
-      display: flex; justify-content: space-between; align-items: center;
-      padding: 10px 14px; background: rgba(0,0,0,0.28); font-size: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 12px;
+      background: var(--panel-bg);
+      backdrop-filter: blur(6px);
+      font-size: 13px;
     }
+
+    .top-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      background: rgba(255, 255, 255, 0.16);
+      padding: 4px 10px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
     .table-area {
-      flex: 1; display: flex; flex-direction: column; align-items: center;
-      justify-content: center; gap: 12px; padding: 10px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      padding: 12px;
+      overflow-y: auto;
     }
-    .pairs { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
-    .pair { position: relative; width: 64px; height: 92px; }
+
+    .pairs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      justify-content: center;
+      max-width: 680px;
+    }
+
+    .pair {
+      position: relative;
+      width: 68px;
+      height: 98px;
+    }
+
     .card {
-      width: 62px; height: 90px; border-radius: 8px; background: #fff; color: #111;
-      border: 1px solid #cbd5e1; display: flex; flex-direction: column;
-      justify-content: space-between; padding: 6px; font-weight: 700; font-size: 18px;
-      box-shadow: 0 4px 10px rgba(0,0,0,0.35); cursor: pointer; transition: transform .15s;
+      width: 66px;
+      height: 96px;
+      border-radius: 9px;
+      background: #ffffff;
+      color: #111827;
+      border: 1px solid #cbd5e1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 6px;
+      font-weight: 800;
+      font-size: 18px;
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.38);
+      cursor: pointer;
+      transition: transform 0.15s ease;
+      flex-shrink: 0;
     }
-    .card.red { color: #dc2626; }
-    .card.def { position: absolute; top: 14px; left: 10px; z-index: 2; }
+
+    .card.red {
+      color: #dc2626;
+    }
+
+    .card.trump-glow {
+      box-shadow: 0 0 0 2px var(--accent), 0 6px 14px rgba(0, 0, 0, 0.42);
+    }
+
+    .card.def {
+      position: absolute;
+      top: 16px;
+      left: 12px;
+      z-index: 2;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .controls button {
+      width: auto;
+      min-width: 120px;
+    }
+
     .hand {
-      display: flex; gap: 6px; padding: 12px 8px; overflow-x: auto;
-      background: rgba(0,0,0,0.25); justify-content: center; min-height: 118px;
+      display: flex;
+      gap: 7px;
+      padding: 12px 10px 16px;
+      overflow-x: auto;
+      background: var(--panel-bg);
+      justify-content: center;
+      min-height: 128px;
+      align-items: flex-end;
     }
-    .hand .card:hover { transform: translateY(-8px); }
-    .controls { display: flex; justify-content: center; gap: 10px; padding: 8px; }
-    .badge { background: rgba(255,255,255,0.18); padding: 4px 10px; border-radius: 12px; }
-    .hidden { display: none !important; }
+
+    .hand .card:hover {
+      transform: translateY(-8px);
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 146px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.92);
+      color: #fff;
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      z-index: 50;
+      pointer-events: none;
+    }
+
+    .hidden {
+      display: none !important;
+    }
   </style>
 </head>
-<body>
+<body data-theme="emerald">
   <!-- Лобби -->
   <div id="lobby" class="lobby">
     <h2>🃏 Дурак Онлайн</h2>
+    <p class="subtitle">
+      Онлайн-партия в реальном времени. Создай комнату и отправь код или ссылку другу.
+    </p>
+
+    <div class="theme-picker" aria-label="Выбор фона">
+      <button type="button" class="theme-btn active" data-theme-btn="emerald" onclick="setTheme('emerald')">Сукно</button>
+      <button type="button" class="theme-btn" data-theme-btn="royal" onclick="setTheme('royal')">Сапфир</button>
+      <button type="button" class="theme-btn" data-theme-btn="burgundy" onclick="setTheme('burgundy')">Бордо</button>
+      <button type="button" class="theme-btn" data-theme-btn="noir" onclick="setTheme('noir')">Нуар</button>
+    </div>
+
     <input id="roomInput" placeholder="Код комнаты (напр. A123)" maxlength="8" />
-    <button onclick="joinRoom()">Войти / Создать</button>
-    <button class="secondary" onclick="createRandomRoom()">Случайная комната</button>
+    <button type="button" onclick="joinRoom()">Войти / Создать</button>
+    <button type="button" class="secondary" onclick="createRandomRoom()">Случайная комната</button>
+
+    <div class="hint">
+      Прямой вход по ссылке: <code>?room=A123</code> · Фон сохраняется автоматически.
+    </div>
   </div>
 
   <!-- Игровой стол -->
-  <div id="game" class="hidden" style="display:flex; flex-direction:column; height:100vh;">
+  <div id="game" class="game-wrap hidden">
     <div class="top-bar">
-      <div><span id="oppName">Соперник</span>: <span id="oppCount" class="badge">0</span></div>
-      <div class="badge">Комната: <b id="roomLabel"></b></div>
-      <div class="badge">Колода: <b id="deckCount">0</b> | Козырь: <b id="trumpLabel">-</b></div>
+      <div class="top-group">
+        <span class="badge"><span id="oppName">Соперник</span>: <b id="oppCount">0</b></span>
+        <span class="badge">Комната: <b id="roomLabel"></b></span>
+        <span class="badge">Колода: <b id="deckCount">0</b> · Козырь: <b id="trumpLabel">-</b></span>
+      </div>
+      <div class="top-group">
+        <button type="button" class="secondary small" onclick="shareRoom()">Поделиться</button>
+        <button type="button" class="secondary small" onclick="cycleTheme()">Фон</button>
+      </div>
     </div>
 
     <div class="table-area">
       <div id="statusText" class="badge">Ожидание второго игрока...</div>
       <div id="pairs" class="pairs"></div>
       <div class="controls">
-        <button id="bitoBtn" onclick="sendAction('bito')" class="hidden">Бита</button>
-        <button id="takeBtn" onclick="sendAction('take')" class="secondary hidden">Забрать</button>
-        <button id="restartBtn" onclick="sendAction('restart')" class="hidden">Новая игра</button>
+        <button type="button" id="bitoBtn" onclick="sendAction('bito')" class="hidden">Бита</button>
+        <button type="button" id="takeBtn" onclick="sendAction('take')" class="secondary hidden">Забрать</button>
+        <button type="button" id="restartBtn" onclick="sendAction('restart')" class="hidden">Новая игра</button>
       </div>
     </div>
 
     <div id="hand" class="hand"></div>
   </div>
 
+  <div id="toast" class="toast hidden"></div>
+
   <script>
+    const THEMES = ["emerald", "royal", "burgundy", "noir"];
     const tg = window.Telegram?.WebApp;
-    if (tg) tg.expand();
+    if (tg) {
+      tg.ready();
+      tg.expand();
+    }
 
-    const playerId = tg?.initDataUnsafe?.user?.id?.toString() || ("u_" + Math.random().toString(36).slice(2, 9));
+    const playerId =
+      tg?.initDataUnsafe?.user?.id?.toString() ||
+      sessionStorage.getItem("durak_pid") ||
+      (() => {
+        const id = "u_" + Math.random().toString(36).slice(2, 9);
+        sessionStorage.setItem("durak_pid", id);
+        return id;
+      })();
+
     const playerName = tg?.initDataUnsafe?.user?.first_name || "Игрок";
-
     let ws = null;
+    let currentRoomId = "";
+    let currentTrump = "";
+    let toastTimer = null;
 
-    // Если открыли по ссылке ?room=XXXX
+    function showToast(text) {
+      const el = document.getElementById("toast");
+      el.textContent = text;
+      el.classList.remove("hidden");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add("hidden"), 2200);
+    }
+
+    function setTheme(theme) {
+      if (!THEMES.includes(theme)) theme = "emerald";
+      document.body.dataset.theme = theme;
+      localStorage.setItem("durak_theme", theme);
+      document.querySelectorAll("[data-theme-btn]").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.themeBtn === theme);
+      });
+    }
+
+    function cycleTheme() {
+      const cur = document.body.dataset.theme || "emerald";
+      const next = THEMES[(THEMES.indexOf(cur) + 1) % THEMES.length];
+      setTheme(next);
+      showToast("Фон обновлён");
+    }
+
+    setTheme(localStorage.getItem("durak_theme") || "emerald");
+
     const urlParams = new URLSearchParams(window.location.search);
-    const initialRoom = urlParams.get("room") || tg?.initDataUnsafe?.start_param;
+    const initialRoom = (urlParams.get("room") || tg?.initDataUnsafe?.start_param || "").trim().toUpperCase();
     if (initialRoom) {
       document.getElementById("roomInput").value = initialRoom;
       joinRoom();
@@ -109,10 +410,18 @@
 
     function joinRoom() {
       const roomId = document.getElementById("roomInput").value.trim().toUpperCase();
-      if (!roomId) return alert("Введите код комнаты");
+      if (!roomId) {
+        showToast("Введите код комнаты");
+        return;
+      }
+      currentRoomId = roomId;
+
+      if (ws && ws.readyState < 2) {
+        ws.close();
+      }
 
       const proto = location.protocol === "https:" ? "wss" : "ws";
-      const url = `${proto}://${location.host}/ws/${roomId}?player_id=${encodeURIComponent(playerId)}&name=${encodeURIComponent(playerName)}`;
+      const url = `${proto}://${location.host}/ws/${encodeURIComponent(roomId)}?player_id=${encodeURIComponent(playerId)}&name=${encodeURIComponent(playerName)}`;
 
       ws = new WebSocket(url);
       ws.onopen = () => {
@@ -122,12 +431,35 @@
       };
       ws.onmessage = (e) => {
         const msg = JSON.parse(e.data);
-        if (msg.type === "error") return alert(msg.message);
+        if (msg.type === "error") {
+          showToast(msg.message || "Ошибка комнаты");
+          return;
+        }
         if (msg.type === "state") render(msg.data);
       };
       ws.onclose = () => {
         document.getElementById("statusText").textContent = "Соединение потеряно";
       };
+    }
+
+    function getInviteLink() {
+      const base = `${location.origin}${location.pathname}`;
+      return `${base}?room=${encodeURIComponent(currentRoomId)}`;
+    }
+
+    async function shareRoom() {
+      const link = getInviteLink();
+      const text = `Залетай в Дурак Онлайн! Комната: ${currentRoomId}`;
+      try {
+        if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(`${text}\n${link}`);
+          showToast("Ссылка на комнату скопирована");
+        } else {
+          showToast(link);
+        }
+      } catch {
+        showToast(link);
+      }
     }
 
     function sendAction(action, extra = {}) {
@@ -139,12 +471,14 @@
     function makeCardEl(card, extraClass = "") {
       const el = document.createElement("div");
       const isRed = card.suit === "♥" || card.suit === "♦";
-      el.className = `card ${isRed ? "red" : ""} ${extraClass}`;
+      const isTrump = currentTrump && card.suit === currentTrump;
+      el.className = `card ${isRed ? "red" : ""} ${isTrump ? "trump-glow" : ""} ${extraClass}`;
       el.innerHTML = `<div>${card.rank}${card.suit}</div><div style="text-align:right">${card.suit}</div>`;
       return el;
     }
 
     function render(s) {
+      currentTrump = s.trump_suit || "";
       document.getElementById("oppName").textContent = s.opp_name;
       document.getElementById("oppCount").textContent = s.opp_count;
       document.getElementById("deckCount").textContent = s.deck_count;
@@ -163,22 +497,22 @@
         statusEl.textContent = `🏆 Победитель: ${s.winner}`;
         restartBtn.classList.remove("hidden");
       } else if (!s.started) {
-        statusEl.textContent = "Ждём второго игрока... Отправь ему код комнаты!";
+        statusEl.textContent = `Ждём второго игрока · Код: ${s.room_id}`;
       } else if (s.is_attacker) {
         statusEl.textContent = "Твой ход (атакуй / подкидывай)";
-        if (s.table.length > 0 && s.table.every(x => x.defense)) {
+        if (s.table.length > 0 && s.table.every((x) => x.defense)) {
           bitoBtn.classList.remove("hidden");
         }
       } else {
         statusEl.textContent = "Твоя защита (бей карту)";
-        if (s.table.some(x => !x.defense)) {
+        if (s.table.some((x) => !x.defense)) {
           takeBtn.classList.remove("hidden");
         }
       }
 
       const pairsEl = document.getElementById("pairs");
       pairsEl.innerHTML = "";
-      s.table.forEach(p => {
+      s.table.forEach((p) => {
         const wrap = document.createElement("div");
         wrap.className = "pair";
         wrap.appendChild(makeCardEl(p.attack));
