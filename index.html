@@ -3,33 +3,46 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Дурак Онлайн</title>
+  <title>Дурак Онлайн — Взыскание</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
     :root {
-      --bg-style: radial-gradient(circle at top, #1f6f43 0%, #0f3b22 75%);
-      --panel-bg: rgba(0, 0, 0, 0.30);
-      --accent: #eab308;
+      --bg-style:
+        radial-gradient(circle at 50% 20%, rgba(185, 28, 28, 0.24) 0%, rgba(10, 12, 16, 0.96) 72%),
+        repeating-linear-gradient(0deg, rgba(255,255,255,0.025) 0 1px, transparent 1px 28px),
+        repeating-linear-gradient(90deg, rgba(255,255,255,0.025) 0 1px, transparent 1px 28px);
+      --panel-bg: rgba(12, 14, 19, 0.72);
+      --accent: #ef4444;
+      --accent-text: #ffffff;
+      --text: #f3f4f6;
+      --muted: rgba(229, 231, 235, 0.72);
+      --stamp-border: rgba(239, 68, 68, 0.45);
+    }
+
+    body[data-theme="collector"] {
+      --bg-style:
+        radial-gradient(circle at 50% 20%, rgba(185, 28, 28, 0.26) 0%, rgba(10, 12, 16, 0.96) 72%),
+        repeating-linear-gradient(0deg, rgba(255,255,255,0.025) 0 1px, transparent 1px 28px),
+        repeating-linear-gradient(90deg, rgba(255,255,255,0.025) 0 1px, transparent 1px 28px);
+      --accent: #ef4444;
+      --accent-text: #ffffff;
+      --stamp-border: rgba(239, 68, 68, 0.48);
+    }
+
+    body[data-theme="archive"] {
+      --bg-style:
+        radial-gradient(circle at 50% 18%, rgba(120, 53, 15, 0.26) 0%, rgba(17, 14, 12, 0.97) 75%),
+        repeating-linear-gradient(45deg, rgba(245,158,11,0.02) 0 2px, transparent 2px 18px);
+      --accent: #f59e0b;
       --accent-text: #111827;
-      --text: #ffffff;
-      --muted: rgba(255, 255, 255, 0.78);
+      --stamp-border: rgba(245, 158, 11, 0.45);
     }
 
     body[data-theme="emerald"] {
       --bg-style: radial-gradient(circle at top, #1f6f43 0%, #0f3b22 75%);
       --accent: #eab308;
-    }
-    body[data-theme="royal"] {
-      --bg-style: radial-gradient(circle at top, #1e3a8a 0%, #0b132b 78%);
-      --accent: #38bdf8;
-    }
-    body[data-theme="noir"] {
-      --bg-style: radial-gradient(circle at top, #27272a 0%, #09090b 80%);
-      --accent: #f97316;
-    }
-    body[data-theme="burgundy"] {
-      --bg-style: radial-gradient(circle at top, #7f1d1d 0%, #2b090c 78%);
-      --accent: #fbbf24;
+      --accent-text: #111827;
+      --stamp-border: rgba(234, 179, 8, 0.45);
     }
 
     * {
@@ -42,12 +55,35 @@
       margin: 0;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: var(--bg-style);
+      background-color: #0b0d12;
       color: var(--text);
       min-height: 100dvh;
       display: flex;
       flex-direction: column;
       overflow: hidden;
-      transition: background 0.25s ease;
+      position: relative;
+    }
+
+    body::before {
+      content: "CASE #833 · RECOVERY DESK";
+      position: fixed;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      font-size: clamp(26px, 6vw, 68px);
+      font-weight: 900;
+      letter-spacing: 0.22em;
+      color: rgba(255, 255, 255, 0.035);
+      transform: rotate(-16deg);
+      pointer-events: none;
+      z-index: 0;
+      text-align: center;
+      padding: 16px;
+    }
+
+    .lobby, .game-wrap {
+      position: relative;
+      z-index: 1;
     }
 
     .lobby {
@@ -61,15 +97,28 @@
       text-align: center;
     }
 
+    .stamp {
+      display: inline-block;
+      padding: 4px 10px;
+      border: 1.5px dashed var(--stamp-border);
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+      background: rgba(0, 0, 0, 0.35);
+    }
+
     .lobby h2 {
       margin: 0;
       font-size: 28px;
-      letter-spacing: 0.2px;
+      letter-spacing: 0.4px;
     }
 
     .subtitle {
       margin: 0 0 4px;
-      max-width: 340px;
+      max-width: 360px;
       font-size: 14px;
       line-height: 1.45;
       color: var(--muted);
@@ -84,33 +133,38 @@
     }
 
     .theme-btn {
-      padding: 7px 12px;
+      padding: 7px 13px;
       border-radius: 999px;
-      border: 1px solid rgba(255, 255, 255, 0.25);
+      border: 1px solid rgba(255, 255, 255, 0.22);
       background: var(--panel-bg);
       color: #fff;
       font-size: 12px;
-      font-weight: 600;
+      font-weight: 700;
       cursor: pointer;
     }
 
     .theme-btn.active {
       border-color: var(--accent);
-      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.15);
+      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.12);
     }
 
     input {
       padding: 12px 16px;
       border-radius: 12px;
-      border: 1px solid rgba(255, 255, 255, 0.25);
-      background: #ffffff;
-      color: #111827;
+      border: 1px solid var(--stamp-border);
+      background: #11151d;
+      color: #ffffff;
       font-size: 16px;
       font-weight: 700;
       text-align: center;
-      width: min(260px, 85vw);
+      width: min(270px, 85vw);
       text-transform: uppercase;
       outline: none;
+    }
+
+    input::placeholder {
+      color: rgba(255, 255, 255, 0.42);
+      font-weight: 600;
     }
 
     button {
@@ -118,11 +172,11 @@
       border-radius: 12px;
       border: none;
       font-size: 15px;
-      font-weight: 700;
+      font-weight: 800;
       cursor: pointer;
       background: var(--accent);
       color: var(--accent-text);
-      width: min(260px, 85vw);
+      width: min(270px, 85vw);
       transition: transform 0.1s ease, opacity 0.15s ease;
     }
 
@@ -131,7 +185,7 @@
     }
 
     button.secondary {
-      background: rgba(15, 23, 42, 0.72);
+      background: rgba(17, 24, 39, 0.85);
       color: #ffffff;
       border: 1px solid rgba(255, 255, 255, 0.2);
     }
@@ -144,16 +198,17 @@
     }
 
     .hint {
-      max-width: 340px;
+      max-width: 360px;
       font-size: 12px;
       color: var(--muted);
       line-height: 1.4;
     }
 
     .hint code {
-      background: rgba(0, 0, 0, 0.35);
+      background: rgba(0, 0, 0, 0.45);
       padding: 2px 6px;
       border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
     }
 
     .game-wrap {
@@ -171,6 +226,7 @@
       padding: 10px 12px;
       background: var(--panel-bg);
       backdrop-filter: blur(6px);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
       font-size: 13px;
     }
 
@@ -182,7 +238,7 @@
     }
 
     .badge {
-      background: rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.12);
       padding: 4px 10px;
       border-radius: 999px;
       white-space: nowrap;
@@ -226,7 +282,7 @@
       padding: 6px;
       font-weight: 800;
       font-size: 18px;
-      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.38);
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45);
       cursor: pointer;
       transition: transform 0.15s ease;
       flex-shrink: 0;
@@ -237,7 +293,7 @@
     }
 
     .card.trump-glow {
-      box-shadow: 0 0 0 2px var(--accent), 0 6px 14px rgba(0, 0, 0, 0.42);
+      box-shadow: 0 0 0 2px var(--accent), 0 6px 14px rgba(0, 0, 0, 0.48);
     }
 
     .card.def {
@@ -265,6 +321,7 @@
       padding: 12px 10px 16px;
       overflow-x: auto;
       background: var(--panel-bg);
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
       justify-content: center;
       min-height: 128px;
       align-items: flex-end;
@@ -279,7 +336,7 @@
       bottom: 146px;
       left: 50%;
       transform: translateX(-50%);
-      background: rgba(15, 23, 42, 0.92);
+      background: rgba(15, 23, 42, 0.94);
       color: #fff;
       padding: 8px 14px;
       border-radius: 999px;
@@ -293,27 +350,27 @@
     }
   </style>
 </head>
-<body data-theme="emerald">
+<body data-theme="collector">
   <!-- Лобби -->
   <div id="lobby" class="lobby">
-    <h2>🃏 Дурак Онлайн</h2>
+    <div class="stamp">Отдел взыскания · Дело №833</div>
+    <h2>🃏 Дурак: Взыскание</h2>
     <p class="subtitle">
-      Онлайн-партия в реальном времени. Создай комнату и отправь код или ссылку другу.
+      Карточный допрос за столом. Открой дело по коду и проверь, кто закроет баланс первым.
     </p>
 
     <div class="theme-picker" aria-label="Выбор фона">
-      <button type="button" class="theme-btn active" data-theme-btn="emerald" onclick="setTheme('emerald')">Сукно</button>
-      <button type="button" class="theme-btn" data-theme-btn="royal" onclick="setTheme('royal')">Сапфир</button>
-      <button type="button" class="theme-btn" data-theme-btn="burgundy" onclick="setTheme('burgundy')">Бордо</button>
-      <button type="button" class="theme-btn" data-theme-btn="noir" onclick="setTheme('noir')">Нуар</button>
+      <button type="button" class="theme-btn active" data-theme-btn="collector" onclick="setTheme('collector')">Взыскатель</button>
+      <button type="button" class="theme-btn" data-theme-btn="archive" onclick="setTheme('archive')">Архив</button>
+      <button type="button" class="theme-btn" data-theme-btn="emerald" onclick="setTheme('emerald')">Сукно</button>
     </div>
 
-    <input id="roomInput" placeholder="Код комнаты (напр. A123)" maxlength="8" />
-    <button type="button" onclick="joinRoom()">Войти / Создать</button>
-    <button type="button" class="secondary" onclick="createRandomRoom()">Случайная комната</button>
+    <input id="roomInput" placeholder="Код дела (напр. A123)" maxlength="8" />
+    <button type="button" onclick="joinRoom()">Открыть дело</button>
+    <button type="button" class="secondary" onclick="createRandomRoom()">Случайное дело</button>
 
     <div class="hint">
-      Прямой вход по ссылке: <code>?room=A123</code> · Фон сохраняется автоматически.
+      Прямой доступ: <code>?room=A123</code> · Оформление сохраняется автоматически.
     </div>
   </div>
 
@@ -321,8 +378,8 @@
   <div id="game" class="game-wrap hidden">
     <div class="top-bar">
       <div class="top-group">
-        <span class="badge"><span id="oppName">Соперник</span>: <b id="oppCount">0</b></span>
-        <span class="badge">Комната: <b id="roomLabel"></b></span>
+        <span class="badge"><span id="oppName">Должник</span>: <b id="oppCount">0</b></span>
+        <span class="badge">Дело: <b id="roomLabel"></b></span>
         <span class="badge">Колода: <b id="deckCount">0</b> · Козырь: <b id="trumpLabel">-</b></span>
       </div>
       <div class="top-group">
@@ -332,12 +389,12 @@
     </div>
 
     <div class="table-area">
-      <div id="statusText" class="badge">Ожидание второго игрока...</div>
+      <div id="statusText" class="badge">Ожидаем второго участника...</div>
       <div id="pairs" class="pairs"></div>
       <div class="controls">
-        <button type="button" id="bitoBtn" onclick="sendAction('bito')" class="hidden">Бита</button>
-        <button type="button" id="takeBtn" onclick="sendAction('take')" class="secondary hidden">Забрать</button>
-        <button type="button" id="restartBtn" onclick="sendAction('restart')" class="hidden">Новая игра</button>
+        <button type="button" id="bitoBtn" onclick="sendAction('bito')" class="hidden">Списано (Бита)</button>
+        <button type="button" id="takeBtn" onclick="sendAction('take')" class="secondary hidden">Забрать в баланс</button>
+        <button type="button" id="restartBtn" onclick="sendAction('restart')" class="hidden">Новое дело</button>
       </div>
     </div>
 
@@ -347,7 +404,7 @@
   <div id="toast" class="toast hidden"></div>
 
   <script>
-    const THEMES = ["emerald", "royal", "burgundy", "noir"];
+    const THEMES = ["collector", "archive", "emerald"];
     const tg = window.Telegram?.WebApp;
     if (tg) {
       tg.ready();
@@ -363,7 +420,7 @@
         return id;
       })();
 
-    const playerName = tg?.initDataUnsafe?.user?.first_name || "Игрок";
+    const playerName = tg?.initDataUnsafe?.user?.first_name || "Взыскатель";
     let ws = null;
     let currentRoomId = "";
     let currentTrump = "";
@@ -378,7 +435,7 @@
     }
 
     function setTheme(theme) {
-      if (!THEMES.includes(theme)) theme = "emerald";
+      if (!THEMES.includes(theme)) theme = "collector";
       document.body.dataset.theme = theme;
       localStorage.setItem("durak_theme", theme);
       document.querySelectorAll("[data-theme-btn]").forEach((btn) => {
@@ -387,13 +444,13 @@
     }
 
     function cycleTheme() {
-      const cur = document.body.dataset.theme || "emerald";
+      const cur = document.body.dataset.theme || "collector";
       const next = THEMES[(THEMES.indexOf(cur) + 1) % THEMES.length];
       setTheme(next);
       showToast("Фон обновлён");
     }
 
-    setTheme(localStorage.getItem("durak_theme") || "emerald");
+    setTheme(localStorage.getItem("durak_theme") || "collector");
 
     const urlParams = new URLSearchParams(window.location.search);
     const initialRoom = (urlParams.get("room") || tg?.initDataUnsafe?.start_param || "").trim().toUpperCase();
@@ -411,7 +468,7 @@
     function joinRoom() {
       const roomId = document.getElementById("roomInput").value.trim().toUpperCase();
       if (!roomId) {
-        showToast("Введите код комнаты");
+        showToast("Введите код дела");
         return;
       }
       currentRoomId = roomId;
@@ -432,13 +489,13 @@
       ws.onmessage = (e) => {
         const msg = JSON.parse(e.data);
         if (msg.type === "error") {
-          showToast(msg.message || "Ошибка комнаты");
+          showToast(msg.message || "Ошибка дела");
           return;
         }
         if (msg.type === "state") render(msg.data);
       };
       ws.onclose = () => {
-        document.getElementById("statusText").textContent = "Соединение потеряно";
+        document.getElementById("statusText").textContent = "Связь с делом прервана";
       };
     }
 
@@ -449,11 +506,11 @@
 
     async function shareRoom() {
       const link = getInviteLink();
-      const text = `Залетай в Дурак Онлайн! Комната: ${currentRoomId}`;
+      const text = `Дело №${currentRoomId} открыто — заходи в Дурак: Взыскание`;
       try {
         if (navigator.clipboard?.writeText) {
           await navigator.clipboard.writeText(`${text}\n${link}`);
-          showToast("Ссылка на комнату скопирована");
+          showToast("Ссылка на дело скопирована");
         } else {
           showToast(link);
         }
@@ -494,17 +551,17 @@
       restartBtn.classList.add("hidden");
 
       if (s.winner) {
-        statusEl.textContent = `🏆 Победитель: ${s.winner}`;
+        statusEl.textContent = `🏆 Дело закрыл: ${s.winner}`;
         restartBtn.classList.remove("hidden");
       } else if (!s.started) {
-        statusEl.textContent = `Ждём второго игрока · Код: ${s.room_id}`;
+        statusEl.textContent = `Ждём второго участника · Дело: ${s.room_id}`;
       } else if (s.is_attacker) {
-        statusEl.textContent = "Твой ход (атакуй / подкидывай)";
+        statusEl.textContent = "Твой ход (выставляй / дожимай)";
         if (s.table.length > 0 && s.table.every((x) => x.defense)) {
           bitoBtn.classList.remove("hidden");
         }
       } else {
-        statusEl.textContent = "Твоя защита (бей карту)";
+        statusEl.textContent = "Твоя защита (перекрывай)";
         if (s.table.some((x) => !x.defense)) {
           takeBtn.classList.remove("hidden");
         }
