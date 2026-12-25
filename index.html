@@ -3,278 +3,90 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Дурак Онлайн — Взыскание</title>
+  <title>Дурак: Взыскание</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
-    :root {
-      --bg-style:
-        radial-gradient(circle at 50% 20%, rgba(185, 28, 28, 0.24) 0%, rgba(10, 12, 16, 0.96) 72%),
-        repeating-linear-gradient(0deg, rgba(255,255,255,0.025) 0 1px, transparent 1px 28px),
-        repeating-linear-gradient(90deg, rgba(255,255,255,0.025) 0 1px, transparent 1px 28px);
-      --panel-bg: rgba(12, 14, 19, 0.72);
-      --accent: #ef4444;
-      --accent-text: #ffffff;
-      --text: #f3f4f6;
-      --muted: rgba(229, 231, 235, 0.72);
-      --stamp-border: rgba(239, 68, 68, 0.45);
-    }
-
-    body[data-theme="collector"] {
-      --bg-style:
-        radial-gradient(circle at 50% 20%, rgba(185, 28, 28, 0.26) 0%, rgba(10, 12, 16, 0.96) 72%),
-        repeating-linear-gradient(0deg, rgba(255,255,255,0.025) 0 1px, transparent 1px 28px),
-        repeating-linear-gradient(90deg, rgba(255,255,255,0.025) 0 1px, transparent 1px 28px);
-      --accent: #ef4444;
-      --accent-text: #ffffff;
-      --stamp-border: rgba(239, 68, 68, 0.48);
-    }
-
-    body[data-theme="archive"] {
-      --bg-style:
-        radial-gradient(circle at 50% 18%, rgba(120, 53, 15, 0.26) 0%, rgba(17, 14, 12, 0.97) 75%),
-        repeating-linear-gradient(45deg, rgba(245,158,11,0.02) 0 2px, transparent 2px 18px);
-      --accent: #f59e0b;
-      --accent-text: #111827;
-      --stamp-border: rgba(245, 158, 11, 0.45);
-    }
-
-    body[data-theme="emerald"] {
-      --bg-style: radial-gradient(circle at top, #1f6f43 0%, #0f3b22 75%);
-      --accent: #eab308;
-      --accent-text: #111827;
-      --stamp-border: rgba(234, 179, 8, 0.45);
-    }
-
-    * {
-      box-sizing: border-box;
-      user-select: none;
-      -webkit-tap-highlight-color: transparent;
-    }
-
-    body {
+    * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+    html, body {
       margin: 0;
+      padding: 0;
+      height: 100%;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg-style);
+      color: #f3f4f6;
+      background:
+        radial-gradient(circle at 50% 20%, rgba(185, 28, 28, 0.28) 0%, rgba(10, 12, 16, 0.96) 72%),
+        repeating-linear-gradient(0deg, rgba(255,255,255,0.03) 0 1px, transparent 1px 28px),
+        repeating-linear-gradient(90deg, rgba(255,255,255,0.03) 0 1px, transparent 1px 28px);
       background-color: #0b0d12;
-      color: var(--text);
-      min-height: 100dvh;
-      display: flex;
-      flex-direction: column;
       overflow: hidden;
-      position: relative;
     }
-
-    body::before {
-      content: "CASE #833 · RECOVERY DESK";
-      position: fixed;
-      inset: 0;
-      display: grid;
-      place-items: center;
-      font-size: clamp(26px, 6vw, 68px);
-      font-weight: 900;
-      letter-spacing: 0.22em;
-      color: rgba(255, 255, 255, 0.035);
-      transform: rotate(-16deg);
-      pointer-events: none;
-      z-index: 0;
-      text-align: center;
-      padding: 16px;
-    }
-
-    .lobby, .game-wrap {
-      position: relative;
-      z-index: 1;
-    }
-
-    .lobby {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      min-height: 100dvh;
-      gap: 12px;
-      padding: 20px;
-      text-align: center;
-    }
-
+    .screen { height: 100%; width: 100%; display: flex; flex-direction: column; }
+    .hidden { display: none !important; }
+    .lobby { align-items: center; justify-content: center; gap: 12px; padding: 20px; text-align: center; }
     .stamp {
-      display: inline-block;
+      border: 1.5px dashed rgba(239, 68, 68, 0.55);
       padding: 4px 10px;
-      border: 1.5px dashed var(--stamp-border);
       border-radius: 6px;
       font-size: 11px;
-      font-weight: 800;
       letter-spacing: 0.14em;
       text-transform: uppercase;
-      color: var(--muted);
       background: rgba(0, 0, 0, 0.35);
     }
-
-    .lobby h2 {
-      margin: 0;
-      font-size: 28px;
-      letter-spacing: 0.4px;
-    }
-
-    .subtitle {
-      margin: 0 0 4px;
-      max-width: 360px;
-      font-size: 14px;
-      line-height: 1.45;
-      color: var(--muted);
-    }
-
-    .theme-picker {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      justify-content: center;
-      margin: 4px 0 6px;
-    }
-
-    .theme-btn {
-      padding: 7px 13px;
-      border-radius: 999px;
-      border: 1px solid rgba(255, 255, 255, 0.22);
-      background: var(--panel-bg);
-      color: #fff;
-      font-size: 12px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-
-    .theme-btn.active {
-      border-color: var(--accent);
-      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.12);
-    }
-
     input {
-      padding: 12px 16px;
-      border-radius: 12px;
-      border: 1px solid var(--stamp-border);
+      width: 260px;
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid rgba(239, 68, 68, 0.5);
       background: #11151d;
-      color: #ffffff;
+      color: #fff;
       font-size: 16px;
       font-weight: 700;
       text-align: center;
-      width: min(270px, 85vw);
       text-transform: uppercase;
-      outline: none;
     }
-
-    input::placeholder {
-      color: rgba(255, 255, 255, 0.42);
-      font-weight: 600;
-    }
-
     button {
-      padding: 12px 22px;
-      border-radius: 12px;
+      padding: 11px 18px;
+      border-radius: 10px;
       border: none;
-      font-size: 15px;
-      font-weight: 800;
+      font-size: 14px;
+      font-weight: 700;
       cursor: pointer;
-      background: var(--accent);
-      color: var(--accent-text);
-      width: min(270px, 85vw);
-      transition: transform 0.1s ease, opacity 0.15s ease;
+      background: #ef4444;
+      color: #fff;
     }
-
-    button:active {
-      transform: scale(0.98);
-    }
-
-    button.secondary {
-      background: rgba(17, 24, 39, 0.85);
-      color: #ffffff;
-      border: 1px solid rgba(255, 255, 255, 0.2);
-    }
-
-    button.small {
-      width: auto;
-      padding: 7px 12px;
-      font-size: 12px;
-      border-radius: 9px;
-    }
-
-    .hint {
-      max-width: 360px;
-      font-size: 12px;
-      color: var(--muted);
-      line-height: 1.4;
-    }
-
-    .hint code {
-      background: rgba(0, 0, 0, 0.45);
-      padding: 2px 6px;
-      border-radius: 6px;
-      border: 1px solid rgba(255, 255, 255, 0.12);
-    }
-
-    .game-wrap {
-      display: flex;
-      flex-direction: column;
-      height: 100dvh;
-    }
-
+    button.secondary { background: #1f2937; border: 1px solid rgba(255,255,255,0.2); }
+    button.small { padding: 6px 10px; font-size: 12px; }
+    .lobby button { width: 260px; }
     .top-bar {
       display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
       justify-content: space-between;
       align-items: center;
+      gap: 8px;
       padding: 10px 12px;
-      background: var(--panel-bg);
-      backdrop-filter: blur(6px);
-      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(0, 0, 0, 0.45);
+      flex-wrap: wrap;
       font-size: 13px;
     }
-
-    .top-group {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-wrap: wrap;
-    }
-
-    .badge {
-      background: rgba(255, 255, 255, 0.12);
-      padding: 4px 10px;
-      border-radius: 999px;
-      white-space: nowrap;
-    }
-
+    .top-left, .top-right { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .badge { background: rgba(255, 255, 255, 0.14); padding: 4px 10px; border-radius: 999px; }
     .table-area {
       flex: 1;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 14px;
-      padding: 12px;
+      gap: 12px;
+      padding: 10px;
       overflow-y: auto;
     }
-
-    .pairs {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 12px;
-      justify-content: center;
-      max-width: 680px;
-    }
-
-    .pair {
-      position: relative;
-      width: 68px;
-      height: 98px;
-    }
-
+    .pairs { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+    .pair { position: relative; width: 66px; height: 94px; }
     .card {
-      width: 66px;
-      height: 96px;
-      border-radius: 9px;
-      background: #ffffff;
-      color: #111827;
+      width: 64px;
+      height: 92px;
+      border-radius: 8px;
+      background: #fff;
+      color: #111;
       border: 1px solid #cbd5e1;
       display: flex;
       flex-direction: column;
@@ -282,61 +94,27 @@
       padding: 6px;
       font-weight: 800;
       font-size: 18px;
-      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45);
       cursor: pointer;
-      transition: transform 0.15s ease;
       flex-shrink: 0;
     }
-
-    .card.red {
-      color: #dc2626;
-    }
-
-    .card.trump-glow {
-      box-shadow: 0 0 0 2px var(--accent), 0 6px 14px rgba(0, 0, 0, 0.48);
-    }
-
-    .card.def {
-      position: absolute;
-      top: 16px;
-      left: 12px;
-      z-index: 2;
-    }
-
-    .controls {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 10px;
-    }
-
-    .controls button {
-      width: auto;
-      min-width: 120px;
-    }
-
+    .card.red { color: #dc2626; }
+    .card.def { position: absolute; top: 14px; left: 10px; z-index: 2; }
+    .controls { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
     .hand {
       display: flex;
-      gap: 7px;
-      padding: 12px 10px 16px;
+      gap: 6px;
+      padding: 12px 8px;
       overflow-x: auto;
-      background: var(--panel-bg);
-      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(0, 0, 0, 0.45);
       justify-content: center;
-      min-height: 128px;
-      align-items: flex-end;
+      min-height: 120px;
     }
-
-    .hand .card:hover {
-      transform: translateY(-8px);
-    }
-
     .toast {
       position: fixed;
-      bottom: 146px;
+      bottom: 136px;
       left: 50%;
       transform: translateX(-50%);
-      background: rgba(15, 23, 42, 0.94);
+      background: rgba(15, 23, 42, 0.95);
       color: #fff;
       padding: 8px 14px;
       border-radius: 999px;
@@ -344,48 +122,27 @@
       z-index: 50;
       pointer-events: none;
     }
-
-    .hidden {
-      display: none !important;
-    }
   </style>
 </head>
-<body data-theme="collector">
-  <!-- Лобби -->
-  <div id="lobby" class="lobby">
+<body>
+  <div id="lobby" class="screen lobby">
     <div class="stamp">Отдел взыскания · Дело №833</div>
     <h2>🃏 Дурак: Взыскание</h2>
-    <p class="subtitle">
-      Карточный допрос за столом. Открой дело по коду и проверь, кто закроет баланс первым.
-    </p>
-
-    <div class="theme-picker" aria-label="Выбор фона">
-      <button type="button" class="theme-btn active" data-theme-btn="collector" onclick="setTheme('collector')">Взыскатель</button>
-      <button type="button" class="theme-btn" data-theme-btn="archive" onclick="setTheme('archive')">Архив</button>
-      <button type="button" class="theme-btn" data-theme-btn="emerald" onclick="setTheme('emerald')">Сукно</button>
-    </div>
-
     <input id="roomInput" placeholder="Код дела (напр. A123)" maxlength="8" />
-    <button type="button" onclick="joinRoom()">Открыть дело</button>
-    <button type="button" class="secondary" onclick="createRandomRoom()">Случайное дело</button>
-
-    <div class="hint">
-      Прямой доступ: <code>?room=A123</code> · Оформление сохраняется автоматически.
-    </div>
+    <button id="joinBtn" type="button">Открыть дело</button>
+    <button id="randomBtn" type="button" class="secondary">Случайное дело</button>
   </div>
 
-  <!-- Игровой стол -->
-  <div id="game" class="game-wrap hidden">
+  <div id="game" class="screen hidden">
     <div class="top-bar">
-      <div class="top-group">
-        <button type="button" class="secondary small" onclick="leaveRoom()">← Назад</button>
+      <div class="top-left">
+        <button id="backBtn" type="button" class="secondary small">← Назад</button>
         <span class="badge"><span id="oppName">Должник</span>: <b id="oppCount">0</b></span>
         <span class="badge">Дело: <b id="roomLabel"></b></span>
         <span class="badge">Колода: <b id="deckCount">0</b> · Козырь: <b id="trumpLabel">-</b></span>
       </div>
-      <div class="top-group">
-        <button type="button" class="secondary small" onclick="shareRoom()">Поделиться</button>
-        <button type="button" class="secondary small" onclick="cycleTheme()">Фон</button>
+      <div class="top-right">
+        <button id="shareBtn" type="button" class="secondary small">Поделиться</button>
       </div>
     </div>
 
@@ -393,9 +150,9 @@
       <div id="statusText" class="badge">Ожидаем второго участника...</div>
       <div id="pairs" class="pairs"></div>
       <div class="controls">
-        <button type="button" id="bitoBtn" onclick="sendAction('bito')" class="hidden">Списано (Бита)</button>
-        <button type="button" id="takeBtn" onclick="sendAction('take')" class="secondary hidden">Забрать в баланс</button>
-        <button type="button" id="restartBtn" onclick="sendAction('restart')" class="hidden">Новое дело</button>
+        <button id="bitoBtn" type="button" class="hidden">Бита</button>
+        <button id="takeBtn" type="button" class="secondary hidden">Забрать</button>
+        <button id="restartBtn" type="button" class="hidden">Новая игра</button>
       </div>
     </div>
 
@@ -405,165 +162,174 @@
   <div id="toast" class="toast hidden"></div>
 
   <script>
-   
-    }
-
-    const playerId =
-      tg?.initDataUnsafe?.user?.id?.toString() ||
-      sessionStorage.getItem("durak_pid") ||
-      (() => {
-        const id = "u_" + Math.random().toString(36).slice(2, 9);
-        sessionStorage.setItem("durak_pid", id);
-        return id;
-      })();
-
-    const playerName = tg?.initDataUnsafe?.user?.first_name || "Взыскатель";
-    let ws = null;
-    let manualLeave = false;
-    let currentRoomId = "";
-    let currentTrump = "";
-    let toastTimer = null;
-
-    function showToast(text) {
-      const el = document.getElementById("toast");
-      el.textContent = text;
-      el.classList.remove("hidden");
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => el.classList.add("hidden"), 2200);
-    }
-
-    function setTheme(theme) {
-      if (!THEMES.includes(theme)) theme = "collector";
-      document.body.dataset.theme = theme;
-      localStorage.setItem("durak_theme", theme);
-      document.querySelectorAll("[data-theme-btn]").forEach((btn) => {
-        btn.classList.toggle("active", btn.dataset.themeBtn === theme);
-      });
-    }
-
-    function cycleTheme() {
-      const cur = document.body.dataset.theme || "collector";
-      const next = THEMES[(THEMES.indexOf(cur) + 1) % THEMES.length];
-      setTheme(next);
-      showToast("Фон обновлён");
-    }
-
-    setTheme(localStorage.getItem("durak_theme") || "collector");
-
-    const urlParams = new URLSearchParams(window.location.search);
-    const initialRoom = (urlParams.get("room") || tg?.initDataUnsafe?.start_param || "").trim().toUpperCase();
-    if (initialRoom) {
-      document.getElementById("roomInput").value = initialRoom;
-      joinRoom();
-    }
-
-    function createRandomRoom() {
-      const code = Math.random().toString(36).slice(2, 6).toUpperCase();
-      document.getElementById("roomInput").value = code;
-      joinRoom();
-    }
-
-    function leaveRoom() {
-      manualLeave = true;
-      if (ws && ws.readyState < 2) {
-        ws.close();
-      }
-      ws = null;
-      currentRoomId = "";
-      document.getElementById("pairs").innerHTML = "";
-      document.getElementById("hand").innerHTML = "";
-      document.getElementById("game").classList.add("hidden");
-      document.getElementById("lobby").classList.remove("hidden");
-      showToast("Вы вышли в лобби");
-    }
-
-    function joinRoom() {
-      const roomId = document.getElementById("roomInput").value.trim().toUpperCase();
-      if (!roomId) {
-        showToast("Введите код дела");
-        return;
-      }
-      currentRoomId = roomId;
-
-      if (ws && ws.readyState < 2) {
-        manualLeave = true;
-        ws.close();
+    (function () {
+      var tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+      if (tg) {
+        try { tg.ready(); tg.expand(); } catch (e) {}
       }
 
-      manualLeave = false;
-      const proto = location.protocol === "https:" ? "wss" : "ws";
-      const url = `${proto}://${location.host}/ws/${encodeURIComponent(roomId)}?player_id=${encodeURIComponent(playerId)}&name=${encodeURIComponent(playerName)}`;
+      var playerId = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id)
+        ? String(tg.initDataUnsafe.user.id)
+        : ("u_" + Math.random().toString(36).slice(2, 9));
+      var playerName = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.first_name)
+        ? tg.initDataUnsafe.user.first_name
+        : "Взыскатель";
 
-      ws = new WebSocket(url);
-      ws.onopen = () => {
-        document.getElementById("lobby").classList.add("hidden");
-        document.getElementById("game").classList.remove("hidden");
-        document.getElementById("roomLabel").textContent = roomId;
-      };
-      ws.onmessage = (e) => {
-        const msg = JSON.parse(e.data);
-        if (msg.type === "error") {
-          showToast(msg.message || "Ошибка дела");
+      var ws = null;
+      var currentRoom = "";
+      var manualClose = false;
+      var toastTimer = null;
+
+      var lobbyEl = document.getElementById("lobby");
+      var gameEl = document.getElementById("game");
+      var roomInput = document.getElementById("roomInput");
+
+      function toast(msg) {
+        var el = document.getElementById("toast");
+        el.textContent = msg;
+        el.classList.remove("hidden");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { el.classList.add("hidden"); }, 2200);
+      }
+
+      function showLobby() {
+        manualClose = true;
+        if (ws) {
+          try { ws.close(); } catch (e) {}
+          ws = null;
+        }
+        document.getElementById("pairs").innerHTML = "";
+        document.getElementById("hand").innerHTML = "";
+        gameEl.classList.add("hidden");
+        lobbyEl.classList.remove("hidden");
+        toast("Вы вышли в лобби");
+      }
+
+      function joinRoom(roomId) {
+        roomId = String(roomId || "").trim().toUpperCase();
+        if (!roomId) {
+          toast("Введите код дела");
           return;
         }
-        if (msg.type === "state") render(msg.data);
-      };
-      ws.onclose = () => {
-        if (!manualLeave) {
-          document.getElementById("statusText").textContent = "Связь с делом прервана";
+        currentRoom = roomId;
+        roomInput.value = roomId;
+
+        if (ws) {
+          manualClose = true;
+          try { ws.close(); } catch (e) {}
         }
-      };
-    }
+        manualClose = false;
 
-    function getInviteLink() {
-      const base = `${location.origin}${location.pathname}`;
-      return `${base}?room=${encodeURIComponent(currentRoomId)}`;
-    }
+        var proto = location.protocol === "https:" ? "wss" : "ws";
+        var url = proto + "://" + location.host + "/ws/" + encodeURIComponent(roomId) +
+          "?player_id=" + encodeURIComponent(playerId) +
+          "&name=" + encodeURIComponent(playerName);
 
-    async function shareRoom() {
-      const link = getInviteLink();
-      const text = `Дело №${currentRoomId} открыто — заходи в Дурак: Взыскание`;
-      try {
-        if (navigator.clipboard?.writeText) {
-          await navigator.clipboard.writeText(`${text}\n${link}`);
-          showToast("Ссылка на дело скопирована");
+        ws = new WebSocket(url);
+        ws.onopen = function () {
+          lobbyEl.classList.add("hidden");
+          gameEl.classList.remove("hidden");
+          document.getElementById("roomLabel").textContent = roomId;
+          document.getElementById("statusText").textContent = "Ожидаем второго участника...";
+        };
+        ws.onmessage = function (e) {
+          var msg = JSON.parse(e.data);
+          if (msg.type === "error") { toast(msg.message); return; }
+          if (msg.type === "state") render(msg.data);
+        };
+        ws.onclose = function () {
+          if (!manualClose) {
+            document.getElementById("statusText").textContent = "Соединение потеряно";
+          }
+        };
+      }
+
+      function sendAction(action, extra) {
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify(Object.assign({ action: action }, extra || {})));
+        }
+      }
+
+      function makeCard(card, extraClass) {
+        var el = document.createElement("div");
+        var isRed = card.suit === "♥" || card.suit === "♦";
+        el.className = "card" + (isRed ? " red" : "") + (extraClass ? " " + extraClass : "");
+        el.innerHTML = "<div>" + card.rank + card.suit + "</div><div style='text-align:right'>" + card.suit + "</div>";
+        return el;
+      }
+
+      function render(s) {
+        document.getElementById("oppName").textContent = s.opp_name;
+        document.getElementById("oppCount").textContent = s.opp_count;
+        document.getElementById("deckCount").textContent = s.deck_count;
+        document.getElementById("trumpLabel").textContent = s.trump_suit || "-";
+
+        var statusEl = document.getElementById("statusText");
+        var bitoBtn = document.getElementById("bitoBtn");
+        var takeBtn = document.getElementById("takeBtn");
+        var restartBtn = document.getElementById("restartBtn");
+
+        bitoBtn.classList.add("hidden");
+        takeBtn.classList.add("hidden");
+        restartBtn.classList.add("hidden");
+
+        if (s.winner) {
+          statusEl.textContent = "🏆 Победитель: " + s.winner;
+          restartBtn.classList.remove("hidden");
+        } else if (!s.started) {
+          statusEl.textContent = "Ждём второго участника · Дело: " + s.room_id;
+        } else if (s.is_attacker) {
+          statusEl.textContent = "Твой ход (атакуй / подкидывай)";
+          if (s.table.length > 0 && s.table.every(function (x) { return x.defense; })) {
+            bitoBtn.classList.remove("hidden");
+          }
         } else {
-          showToast(link);
+          statusEl.textContent = "Твоя защита (бей карту)";
+          if (s.table.some(function (x) { return !x.defense; })) {
+            takeBtn.classList.remove("hidden");
+          }
         }
-      } catch {
-        showToast(link);
+
+        var pairsEl = document.getElementById("pairs");
+        pairsEl.innerHTML = "";
+        s.table.forEach(function (p) {
+          var wrap = document.createElement("div");
+          wrap.className = "pair";
+          wrap.appendChild(makeCard(p.attack, ""));
+          if (p.defense) wrap.appendChild(makeCard(p.defense, "def"));
+          pairsEl.appendChild(wrap);
+        });
+
+        var handEl = document.getElementById("hand");
+        handEl.innerHTML = "";
+        s.my_hand.forEach(function (c, idx) {
+          var el = makeCard(c, "");
+          el.addEventListener("click", function () { sendAction("play", { card_idx: idx }); });
+          handEl.appendChild(el);
+        });
       }
-    }
 
-    function sendAction(action, extra = {}) {
-      if (ws && ws.readyState === WebSocket.OPEN) {
-        ws.send(JSON.stringify({ action, ...extra }));
-      }
-    }
+      document.getElementById("joinBtn").addEventListener("click", function () { joinRoom(roomInput.value); });
+      document.getElementById("randomBtn").addEventListener("click", function () {
+        joinRoom(Math.random().toString(36).slice(2, 6).toUpperCase());
+      });
+      document.getElementById("backBtn").addEventListener("click", showLobby);
+      document.getElementById("shareBtn").addEventListener("click", function () {
+        var link = location.origin + location.pathname + "?room=" + encodeURIComponent(currentRoom);
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(link).then(function () { toast("Ссылка скопирована"); });
+        } else {
+          toast(link);
+        }
+      });
+      document.getElementById("bitoBtn").addEventListener("click", function () { sendAction("bito"); });
+      document.getElementById("takeBtn").addEventListener("click", function () { sendAction("take"); });
+      document.getElementById("restartBtn").addEventListener("click", function () { sendAction("restart"); });
 
-    function makeCardEl(card, extraClass = "") {
-      const el = document.createElement("div");
-      const isRed = card.suit === "♥" || card.suit === "♦";
-      const isTrump = currentTrump && card.suit === currentTrump;
-      el.className = `card ${isRed ? "red" : ""} ${isTrump ? "trump-glow" : ""} ${extraClass}`;
-      el.innerHTML = `<div>${card.rank}${card.suit}</div><div style="text-align:right">${card.suit}</div>`;
-      return el;
-    }
-
-    function render(s) {
-      currentTrump = s.trump_suit || "";
-      document.getElementById("oppName").textContent = s.opp_name;
-      document.getElementById("oppCount").textContent = s.opp_count;
-      document.getElementById("deckCount").textContent = s.deck_count;
-      document.getElementById("trumpLabel").textContent = s.trump_suit || "-";
-
-      const statusEl = document.getElementById("statusText");
-      const bitoBtn = document.getElementById("bitoBtn");
-      const takeBtn = document.getElementById("takeBtn");
-      const restartBtn = document.getElementById("restartBtn");
-
-      bitoBtn.classList.add("hidden");
-      takeBtn.classList.add("hidden");
-      restartBtn.classList.add("hidden");
-
-      if (s.winner) {
+      var params = new URLSearchParams(location.search);
+      var initialRoom = params.get("room") || (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param);
+      if (initialRoom) joinRoom(initialRoom);
+    })();
+  </script>
+</body>
+</html>
