@@ -378,6 +378,7 @@
   <div id="game" class="game-wrap hidden">
     <div class="top-bar">
       <div class="top-group">
+        <button type="button" class="secondary small" onclick="leaveRoom()">← Назад</button>
         <span class="badge"><span id="oppName">Должник</span>: <b id="oppCount">0</b></span>
         <span class="badge">Дело: <b id="roomLabel"></b></span>
         <span class="badge">Колода: <b id="deckCount">0</b> · Козырь: <b id="trumpLabel">-</b></span>
@@ -422,6 +423,7 @@
 
     const playerName = tg?.initDataUnsafe?.user?.first_name || "Взыскатель";
     let ws = null;
+    let manualLeave = false;
     let currentRoomId = "";
     let currentTrump = "";
     let toastTimer = null;
@@ -465,6 +467,20 @@
       joinRoom();
     }
 
+    function leaveRoom() {
+      manualLeave = true;
+      if (ws && ws.readyState < 2) {
+        ws.close();
+      }
+      ws = null;
+      currentRoomId = "";
+      document.getElementById("pairs").innerHTML = "";
+      document.getElementById("hand").innerHTML = "";
+      document.getElementById("game").classList.add("hidden");
+      document.getElementById("lobby").classList.remove("hidden");
+      showToast("Вы вышли в лобби");
+    }
+
     function joinRoom() {
       const roomId = document.getElementById("roomInput").value.trim().toUpperCase();
       if (!roomId) {
@@ -474,9 +490,11 @@
       currentRoomId = roomId;
 
       if (ws && ws.readyState < 2) {
+        manualLeave = true;
         ws.close();
       }
 
+      manualLeave = false;
       const proto = location.protocol === "https:" ? "wss" : "ws";
       const url = `${proto}://${location.host}/ws/${encodeURIComponent(roomId)}?player_id=${encodeURIComponent(playerId)}&name=${encodeURIComponent(playerName)}`;
 
@@ -495,7 +513,9 @@
         if (msg.type === "state") render(msg.data);
       };
       ws.onclose = () => {
-        document.getElementById("statusText").textContent = "Связь с делом прервана";
+        if (!manualLeave) {
+          document.getElementById("statusText").textContent = "Связь с делом прервана";
+        }
       };
     }
 
@@ -551,40 +571,3 @@
       restartBtn.classList.add("hidden");
 
       if (s.winner) {
-        statusEl.textContent = `🏆 Дело закрыл: ${s.winner}`;
-        restartBtn.classList.remove("hidden");
-      } else if (!s.started) {
-        statusEl.textContent = `Ждём второго участника · Дело: ${s.room_id}`;
-      } else if (s.is_attacker) {
-        statusEl.textContent = "Твой ход (выставляй / дожимай)";
-        if (s.table.length > 0 && s.table.every((x) => x.defense)) {
-          bitoBtn.classList.remove("hidden");
-        }
-      } else {
-        statusEl.textContent = "Твоя защита (перекрывай)";
-        if (s.table.some((x) => !x.defense)) {
-          takeBtn.classList.remove("hidden");
-        }
-      }
-
-      const pairsEl = document.getElementById("pairs");
-      pairsEl.innerHTML = "";
-      s.table.forEach((p) => {
-        const wrap = document.createElement("div");
-        wrap.className = "pair";
-        wrap.appendChild(makeCardEl(p.attack));
-        if (p.defense) wrap.appendChild(makeCardEl(p.defense, "def"));
-        pairsEl.appendChild(wrap);
-      });
-
-      const handEl = document.getElementById("hand");
-      handEl.innerHTML = "";
-      s.my_hand.forEach((c, idx) => {
-        const el = makeCardEl(c);
-        el.onclick = () => sendAction("play", { card_idx: idx });
-        handEl.appendChild(el);
-      });
-    }
-  </script>
-</body>
-</html>
