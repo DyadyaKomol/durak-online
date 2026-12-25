@@ -97,6 +97,12 @@
       cursor: pointer;
       flex-shrink: 0;
     }
+    .card img { width: 100%; height: 46px; object-fit: cover; border-radius: 4px; }
+    .hand .card.dim { filter: brightness(0.55); }
+    .hand .card.can { transform: translateY(-6px); box-shadow: 0 0 0 3px #facc15; }
+    .hand { justify-content: safe center; }
+    #trumpCard { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; }
+    #trumpCard:empty { display: none; }
     .card.red { color: #dc2626; }
     .card.def { position: absolute; top: 14px; left: 10px; z-index: 2; }
     .controls { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
@@ -128,6 +134,7 @@
   <div id="lobby" class="screen lobby">
     <div class="stamp">Отдел взыскания · Дело №833</div>
     <h2>🃏 Дурак: Взыскание</h2>
+    <input id="nameInput" placeholder="Ваше имя" maxlength="24" style="text-transform:none" />
     <input id="roomInput" placeholder="Код дела (напр. A123)" maxlength="8" />
     <button id="joinBtn" type="button">Открыть дело</button>
     <button id="randomBtn" type="button" class="secondary">Случайное дело</button>
@@ -148,6 +155,7 @@
 
     <div class="table-area">
       <div id="statusText" class="badge">Ожидаем второго участника...</div>
+      <div id="trumpCard"></div>
       <div id="pairs" class="pairs"></div>
       <div class="controls">
         <button id="bitoBtn" type="button" class="hidden">Бита</button>
@@ -170,10 +178,24 @@
 
       var playerId = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id)
         ? String(tg.initDataUnsafe.user.id)
-        : ("u_" + Math.random().toString(36).slice(2, 9));
+        : savedId();
+      // ID живёт, пока открыта вкладка, поэтому переживает обновление страницы
+      function savedId() {
+        var id = "u_" + Math.random().toString(36).slice(2, 9);
+        try {
+          id = sessionStorage.getItem("durakId") || id;
+          sessionStorage.setItem("durakId", id);
+        } catch (e) {}
+        return id;
+      }
+      var retryTimer = null;
       var playerName = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.first_name)
         ? tg.initDataUnsafe.user.first_name
         : "Взыскатель";
+
+      var nameInput = document.getElementById("nameInput");
+      try { nameInput.value = localStorage.getItem("durakName") || ""; } catch (e) {}
+      if (!nameInput.value && playerName !== "Взыскатель") nameInput.value = playerName;
 
       var ws = null;
       var currentRoom = "";
@@ -194,6 +216,8 @@
 
       function showLobby() {
         manualClose = true;
+        clearTimeout(retryTimer);
+        history.replaceState(null, "", location.pathname + location.hash);
         if (ws) {
           try { ws.close(); } catch (e) {}
           ws = null;
@@ -211,6 +235,14 @@
           toast("Введите код дела");
           return;
         }
+        playerName = nameInput.value.trim();
+        if (!playerName) {
+          roomInput.value = roomId;
+          toast("Введите имя и нажмите «Открыть дело»");
+          nameInput.focus();
+          return;
+        }
+        try { localStorage.setItem("durakName", playerName); } catch (e) {}
         currentRoom = roomId;
         roomInput.value = roomId;
 
@@ -219,6 +251,8 @@
           try { ws.close(); } catch (e) {}
         }
         manualClose = false;
+        clearTimeout(retryTimer);
+        history.replaceState(null, "", "?room=" + encodeURIComponent(roomId) + location.hash);
 
         var proto = location.protocol === "https:" ? "wss" : "ws";
         var url = proto + "://" + location.host + "/ws/" + encodeURIComponent(roomId) +
@@ -226,6 +260,7 @@
           "&name=" + encodeURIComponent(playerName);
 
         ws = new WebSocket(url);
+        var sock = ws;
         ws.onopen = function () {
           lobbyEl.classList.add("hidden");
           gameEl.classList.remove("hidden");
@@ -233,14 +268,16 @@
           document.getElementById("statusText").textContent = "Ожидаем второго участника...";
         };
         ws.onmessage = function (e) {
+          if (sock !== ws) return;
           var msg = JSON.parse(e.data);
           if (msg.type === "error") { toast(msg.message); return; }
           if (msg.type === "state") render(msg.data);
         };
-        ws.onclose = function () {
-          if (!manualClose) {
-            document.getElementById("statusText").textContent = "Соединение потеряно";
-          }
+        ws.onclose = function (e) {
+          if (sock !== ws || manualClose) return;
+          if (e.code === 1008) return; // комната занята
+          document.getElementById("statusText").textContent = "Соединение потеряно, переподключаемся...";
+          retryTimer = setTimeout(function () { joinRoom(roomId); }, 2000);
         };
       }
 
@@ -255,6 +292,11 @@
         var isRed = card.suit === "♥" || card.suit === "♦";
         el.className = "card" + (isRed ? " red" : "") + (extraClass ? " " + extraClass : "");
         el.innerHTML = "<div>" + card.rank + card.suit + "</div><div style='text-align:right'>" + card.suit + "</div>";
+        var img = document.createElement("img");
+        img.src = "/photos/" + card.rank;
+        img.alt = "";
+        img.onerror = function () { img.remove(); };
+        el.insertBefore(img, el.lastChild);
         return el;
       }
 
@@ -274,7 +316,7 @@
         restartBtn.classList.add("hidden");
 
         if (s.winner) {
-          statusEl.textContent = "🏆 Победитель: " + s.winner;
+          statusEl.textContent = { win: "🏆 Вы победили!", lose: "🃏 Вы дурак!", draw: "🤝 Ничья" }[s.result];
           restartBtn.classList.remove("hidden");
         } else if (!s.started) {
           statusEl.textContent = "Ждём второго участника · Дело: " + s.room_id;
@@ -300,10 +342,17 @@
           pairsEl.appendChild(wrap);
         });
 
+        var trumpEl = document.getElementById("trumpCard");
+        trumpEl.innerHTML = "";
+        if (s.trump_card) {
+          trumpEl.appendChild(document.createTextNode("Козырь под колодой"));
+          trumpEl.appendChild(makeCard(s.trump_card, ""));
+        }
+
         var handEl = document.getElementById("hand");
         handEl.innerHTML = "";
         s.my_hand.forEach(function (c, idx) {
-          var el = makeCard(c, "");
+          var el = makeCard(c, s.playable[idx] ? "can" : "dim");
           el.addEventListener("click", function () { sendAction("play", { card_idx: idx }); });
           handEl.appendChild(el);
         });
