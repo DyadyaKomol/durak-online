@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Дурак Онлайн</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    * { box-sizing: border-box; user-select: none; }
+    body {
+      margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #14532d; color: #fff; min-height: 100vh;
+      display: flex; flex-direction: column; justify-content: space-between; overflow: hidden;
+    }
+    .lobby {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      height: 100vh; gap: 14px; padding: 20px; text-align: center;
+    }
+    input {
+      padding: 12px 16px; border-radius: 10px; border: none; font-size: 16px;
+      text-align: center; width: 220px; text-transform: uppercase;
+    }
+    button {
+      padding: 12px 22px; border-radius: 10px; border: none; font-size: 15px;
+      font-weight: 600; cursor: pointer; background: #eab308; color: #111;
+    }
+    button.secondary { background: #334155; color: #fff; }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+    .top-bar {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 14px; background: rgba(0,0,0,0.28); font-size: 14px;
+    }
+    .table-area {
+      flex: 1; display: flex; flex-direction: column; align-items: center;
+      justify-content: center; gap: 12px; padding: 10px;
+    }
+    .pairs { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+    .pair { position: relative; width: 64px; height: 92px; }
+    .card {
+      width: 62px; height: 90px; border-radius: 8px; background: #fff; color: #111;
+      border: 1px solid #cbd5e1; display: flex; flex-direction: column;
+      justify-content: space-between; padding: 6px; font-weight: 700; font-size: 18px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.35); cursor: pointer; transition: transform .15s;
+    }
+    .card.red { color: #dc2626; }
+    .card.def { position: absolute; top: 14px; left: 10px; z-index: 2; }
+    .hand {
+      display: flex; gap: 6px; padding: 12px 8px; overflow-x: auto;
+      background: rgba(0,0,0,0.25); justify-content: center; min-height: 118px;
+    }
+    .hand .card:hover { transform: translateY(-8px); }
+    .controls { display: flex; justify-content: center; gap: 10px; padding: 8px; }
+    .badge { background: rgba(255,255,255,0.18); padding: 4px 10px; border-radius: 12px; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <!-- Лобби -->
+  <div id="lobby" class="lobby">
+    <h2>🃏 Дурак Онлайн</h2>
+    <input id="roomInput" placeholder="Код комнаты (напр. A123)" maxlength="8" />
+    <button onclick="joinRoom()">Войти / Создать</button>
+    <button class="secondary" onclick="createRandomRoom()">Случайная комната</button>
+  </div>
+
+  <!-- Игровой стол -->
+  <div id="game" class="hidden" style="display:flex; flex-direction:column; height:100vh;">
+    <div class="top-bar">
+      <div><span id="oppName">Соперник</span>: <span id="oppCount" class="badge">0</span></div>
+      <div class="badge">Комната: <b id="roomLabel"></b></div>
+      <div class="badge">Колода: <b id="deckCount">0</b> | Козырь: <b id="trumpLabel">-</b></div>
+    </div>
+
+    <div class="table-area">
+      <div id="statusText" class="badge">Ожидание второго игрока...</div>
+      <div id="pairs" class="pairs"></div>
+      <div class="controls">
+        <button id="bitoBtn" onclick="sendAction('bito')" class="hidden">Бита</button>
+        <button id="takeBtn" onclick="sendAction('take')" class="secondary hidden">Забрать</button>
+        <button id="restartBtn" onclick="sendAction('restart')" class="hidden">Новая игра</button>
+      </div>
+    </div>
+
+    <div id="hand" class="hand"></div>
+  </div>
+
+  <script>
+    const tg = window.Telegram?.WebApp;
+    if (tg) tg.expand();
+
+    const playerId = tg?.initDataUnsafe?.user?.id?.toString() || ("u_" + Math.random().toString(36).slice(2, 9));
+    const playerName = tg?.initDataUnsafe?.user?.first_name || "Игрок";
+
+    let ws = null;
+
+    // Если открыли по ссылке ?room=XXXX
+    const urlParams = new URLSearchParams(window.location.search);
+    const initialRoom = urlParams.get("room") || tg?.initDataUnsafe?.start_param;
+    if (initialRoom) {
+      document.getElementById("roomInput").value = initialRoom;
+      joinRoom();
+    }
+
+    function createRandomRoom() {
+      const code = Math.random().toString(36).slice(2, 6).toUpperCase();
+      document.getElementById("roomInput").value = code;
+      joinRoom();
+    }
+
+    function joinRoom() {
+      const roomId = document.getElementById("roomInput").value.trim().toUpperCase();
+      if (!roomId) return alert("Введите код комнаты");
+
+      const proto = location.protocol === "https:" ? "wss" : "ws";
+      const url = `${proto}://${location.host}/ws/${roomId}?player_id=${encodeURIComponent(playerId)}&name=${encodeURIComponent(playerName)}`;
+
+      ws = new WebSocket(url);
+      ws.onopen = () => {
+        document.getElementById("lobby").classList.add("hidden");
+        document.getElementById("game").classList.remove("hidden");
+        document.getElementById("roomLabel").textContent = roomId;
+      };
+      ws.onmessage = (e) => {
+        const msg = JSON.parse(e.data);
+        if (msg.type === "error") return alert(msg.message);
+        if (msg.type === "state") render(msg.data);
+      };
+      ws.onclose = () => {
+        document.getElementById("statusText").textContent = "Соединение потеряно";
+      };
+    }
+
+    function sendAction(action, extra = {}) {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ action, ...extra }));
+      }
+    }
+
+    function makeCardEl(card, extraClass = "") {
+      const el = document.createElement("div");
+      const isRed = card.suit === "♥" || card.suit === "♦";
+      el.className = `card ${isRed ? "red" : ""} ${extraClass}`;
+      el.innerHTML = `<div>${card.rank}${card.suit}</div><div style="text-align:right">${card.suit}</div>`;
+      return el;
+    }
+
+    function render(s) {
+      document.getElementById("oppName").textContent = s.opp_name;
+      document.getElementById("oppCount").textContent = s.opp_count;
+      document.getElementById("deckCount").textContent = s.deck_count;
+      document.getElementById("trumpLabel").textContent = s.trump_suit || "-";
+
+      const statusEl = document.getElementById("statusText");
+      const bitoBtn = document.getElementById("bitoBtn");
+      const takeBtn = document.getElementById("takeBtn");
+      const restartBtn = document.getElementById("restartBtn");
+
+      bitoBtn.classList.add("hidden");
+      takeBtn.classList.add("hidden");
+      restartBtn.classList.add("hidden");
+
+      if (s.winner) {
+        statusEl.textContent = `🏆 Победитель: ${s.winner}`;
+        restartBtn.classList.remove("hidden");
+      } else if (!s.started) {
+        statusEl.textContent = "Ждём второго игрока... Отправь ему код комнаты!";
+      } else if (s.is_attacker) {
+        statusEl.textContent = "Твой ход (атакуй / подкидывай)";
+        if (s.table.length > 0 && s.table.every(x => x.defense)) {
+          bitoBtn.classList.remove("hidden");
+        }
+      } else {
+        statusEl.textContent = "Твоя защита (бей карту)";
+        if (s.table.some(x => !x.defense)) {
+          takeBtn.classList.remove("hidden");
+        }
+      }
+
+      const pairsEl = document.getElementById("pairs");
+      pairsEl.innerHTML = "";
+      s.table.forEach(p => {
+        const wrap = document.createElement("div");
+        wrap.className = "pair";
+        wrap.appendChild(makeCardEl(p.attack));
+        if (p.defense) wrap.appendChild(makeCardEl(p.defense, "def"));
+        pairsEl.appendChild(wrap);
+      });
+
+      const handEl = document.getElementById("hand");
+      handEl.innerHTML = "";
+      s.my_hand.forEach((c, idx) => {
+        const el = makeCardEl(c);
+        el.onclick = () => sendAction("play", { card_idx: idx });
+        handEl.appendChild(el);
+      });
+    }
+  </script>
+</body>
+</html>
