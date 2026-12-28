@@ -51,6 +51,7 @@ class Room:
     started: bool = False
     over: bool = False
     throw_all: bool = True
+    taking: bool = False
     loser: Optional[PlayerSlot] = None
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
 
@@ -64,7 +65,7 @@ class Room:
     def start_game(self) -> None:
         self.deck = make_deck()
         self.trump_suit = self.deck[0]["suit"]
-        self.table, self.passed = [], set()
+        self.table, self.passed, self.taking = [], set(), False
         self.started, self.over, self.loser = True, False, None
         for p in self.players:
             p.hand = []
@@ -78,7 +79,7 @@ class Room:
         self.defender_idx = self.next_active(self.attacker_idx)
 
     def reset(self) -> None:
-        self.started, self.over, self.loser = False, False, None
+        self.started, self.over, self.loser, self.taking = False, False, None, False
         self.deck, self.table, self.passed, self.trump_suit = [], [], set(), ""
         for p in self.players:
             p.hand = []
@@ -101,6 +102,8 @@ class Room:
             return False
         if idx != self.defender_idx:
             return self.can_throw(idx, card)
+        if self.taking:
+            return False
         target = next((x for x in self.table if x["defense"] is None), None)
         return bool(target) and can_beat(target["attack"], card, self.trump_suit)
 
@@ -114,7 +117,7 @@ class Room:
         return {
             i for i, p in enumerate(self.players)
             if i != self.defender_idx and i not in self.passed and p.hand
-            and (i == self.attacker_idx or any(self.can_throw(i, c) for c in p.hand))
+            and ((i == self.attacker_idx and not self.taking) or any(self.can_throw(i, c) for c in p.hand))
         }
 
     def end_round(self, taken: bool) -> None:
@@ -122,7 +125,7 @@ class Room:
         if taken:
             for pair in self.table:
                 self.players[d].hand += [c for c in (pair["attack"], pair["defense"]) if c]
-        self.table, self.passed = [], set()
+        self.table, self.passed, self.taking = [], set(), False
         order = [(self.attacker_idx + k) % n for k in range(n)]
         for i in [i for i in order if i != d] + [d]:
             while len(self.players[i].hand) < 6 and self.deck:
@@ -169,14 +172,17 @@ class Room:
                 self.table.append({"attack": card, "defense": None})
             self.passed = set()
         elif action == "bito":
-            if idx == self.defender_idx or not self.all_beaten():
+            if idx == self.defender_idx or not (self.taking or self.all_beaten()):
                 return None
             self.passed.add(idx)
         elif action == "take":
-            if idx == self.defender_idx and any(x["defense"] is None for x in self.table):
+            if self.taking or idx != self.defender_idx or all(x["defense"] for x in self.table):
+                return None
+            self.taking, self.passed = True, set()
+        if self.taking:
+            if not self.waiting_for():
                 self.end_round(taken=True)
-            return None
-        if self.all_beaten() and not self.waiting_for():
+        elif self.all_beaten() and not self.waiting_for():
             self.end_round(taken=False)
         return None
 
@@ -210,7 +216,8 @@ class Room:
             "is_attacker": live and idx == self.attacker_idx,
             "is_defender": live and idx == self.defender_idx,
             "can_start": not self.started and idx == 0 and len(self.players) >= 2,
-            "can_pass": live and self.all_beaten() and idx in self.waiting_for(),
+            "taking": self.taking,
+            "can_pass": live and (self.taking or self.all_beaten()) and idx in self.waiting_for(),
             "can_restart": self.started and (self.over or any(p.ws is None for p in self.players)),
         }
 

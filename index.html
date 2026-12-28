@@ -339,8 +339,10 @@
         modeBtn.disabled = !s.can_mode;
         show("startBtn", s.can_start);
         show("bitoBtn", s.can_pass);
-        show("takeBtn", s.is_defender && s.table.some(function (x) { return !x.defense; }));
+        show("takeBtn", s.is_defender && !s.taking && s.table.some(function (x) { return !x.defense; }));
         show("restartBtn", s.can_restart);
+
+        document.getElementById("bitoBtn").textContent = s.taking ? "Готово" : "Бито";
 
         if (s.over) {
           statusEl.textContent = s.i_lost ? "🃏 Вы дурак!" :
@@ -348,6 +350,9 @@
         } else if (!s.started) {
           statusEl.textContent = s.players.length < 2 ? "Ждём игроков · Дело: " + s.room_id :
             s.can_start ? "Игроков: " + s.players.length + " из 6" : "Ждём, пока создатель начнёт игру";
+        } else if (s.taking) {
+          statusEl.textContent = s.is_defender ? "Вы забираете, соперники докидывают" :
+            defender + " забирает" + (s.playable.indexOf(true) >= 0 ? ": можно докинуть" : "");
         } else if (s.is_defender) {
           statusEl.textContent = "Ваша защита";
         } else if (s.is_attacker && !s.table.length) {
