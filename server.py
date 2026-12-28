@@ -55,6 +55,7 @@ class Room:
     throw_all: bool = True
     taking: bool = False
     transfer: bool = False
+    score: Dict[str, int] = field(default_factory=dict)  # сколько раз остался дураком
     deadline: Optional[float] = None
     timer_key: Optional[tuple] = None
     timer: Optional[asyncio.Task] = None
@@ -152,6 +153,8 @@ class Room:
         if not self.deck and len(alive) <= 1:
             self.over = True
             self.loser = alive[0] if alive else None
+            if self.loser:
+                self.score[self.loser.player_id] = self.score.get(self.loser.player_id, 0) + 1
             return
         self.attacker_idx = d if not taken and self.players[d].hand else self.next_active(d)
         self.defender_idx = self.next_active(self.attacker_idx)
@@ -243,6 +246,7 @@ class Room:
             "started": self.started,
             "over": self.over,
             "throw_all": self.throw_all,
+            "score": [[p.name, self.score.get(p.player_id, 0)] for p in self.players] if self.score else [],
             "transfer": self.transfer,
             # карты, которыми можно и отбиться, и перевести: нужен выбор
             "either": [bool(self.can_transfer(idx, c) and can_beat(self.table[0]["attack"], c, self.trump_suit))

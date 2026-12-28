@@ -164,6 +164,7 @@
     .hand.tight .card { margin-right: -30px; }
     .hand.tight .card:last-child { margin-right: 0; }
     .hand .card.can { transform: translateY(-10px); }
+    #score { text-align: center; font-size: 13px; line-height: 1.6; white-space: pre-line; }
   </style>
 </head>
 <body>
@@ -193,6 +194,7 @@
 
     <div class="table-area">
       <div id="statusText" class="badge">Ожидаем игроков...</div>
+      <div id="score" class="hidden"></div>
       <div id="timer" class="badge hidden"></div>
       <div id="trumpCard"></div>
       <div id="pairs" class="pairs"></div>
@@ -454,6 +456,12 @@
         passArmed = false;
         document.getElementById("transferBtn").textContent = "Перевести";
         show("transferBtn", s.either.indexOf(true) >= 0);
+        // таблица видна между партиями
+        var scoreEl = document.getElementById("score");
+        scoreEl.textContent = "Сколько раз дурак\n" + s.score.slice()
+          .sort(function (x, y) { return y[1] - x[1]; })
+          .map(function (x) { return x[0] + ": " + x[1]; }).join("\n");
+        show("score", s.score.length > 0 && (!s.started || s.over));
         show("startBtn", s.can_start);
         show("bitoBtn", s.can_pass);
         show("takeBtn", s.is_defender && !s.taking && s.table.some(function (x) { return !x.defense; }));
