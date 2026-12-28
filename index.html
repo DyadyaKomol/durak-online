@@ -184,6 +184,7 @@
         <span class="badge">Колода: <b id="deckCount">0</b> · Козырь: <b id="trumpLabel">-</b></span>
       </div>
       <div class="top-right">
+        <button id="soundBtn" type="button" class="secondary small">🔊</button>
         <button id="shareBtn" type="button" class="secondary small">Поделиться</button>
       </div>
     </div>
@@ -233,6 +234,47 @@
         return id;
       }
       var retryTimer = null;
+      var audio = null, wasMyTurn = false, onTable = 0, wasOver = false, muted = false;
+      try { muted = localStorage.getItem("durakMuted") === "1"; } catch (e) {}
+      // браузер разрешает звук только после касания
+      document.addEventListener("pointerdown", function () {
+        try {
+          audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+          audio.resume();
+        } catch (e) {}
+      });
+      function beep(notes) {
+        if (muted || !audio) return;
+        notes.forEach(function (freq, i) {
+          var osc = audio.createOscillator(), vol = audio.createGain(), t = audio.currentTime + i * 0.12;
+          osc.frequency.value = freq;
+          vol.gain.setValueAtTime(0.15, t);
+          vol.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
+          osc.connect(vol);
+          vol.connect(audio.destination);
+          osc.start(t);
+          osc.stop(t + 0.12);
+        });
+      }
+      function buzz() {
+        if (muted) return;
+        try {
+          if (tg && tg.initData && tg.HapticFeedback) tg.HapticFeedback.notificationOccurred("warning");
+          else if (navigator.vibrate) navigator.vibrate(150);
+        } catch (e) {}
+      }
+      function signal(s) {
+        var myTurn = !s.over && (s.can_pass ||
+          (s.is_attacker && !s.table.length) ||
+          (s.is_defender && !s.taking && s.table.some(function (x) { return !x.defense; })));
+        var cards = s.table.length + s.table.filter(function (x) { return x.defense; }).length;
+        if (s.over && !wasOver) { beep(s.i_lost ? [330, 247, 165] : [523, 659, 784]); buzz(); }
+        else if (myTurn && !wasMyTurn) { beep([660, 880]); buzz(); }
+        else if (cards > onTable) beep([220]);
+        wasMyTurn = myTurn;
+        onTable = cards;
+        wasOver = s.over;
+      }
       var turnEnd = null;
       setInterval(showTimer, 250);
       function showTimer() {
@@ -356,6 +398,7 @@
       }
 
       function render(s) {
+        signal(s);
         turnEnd = s.time_left === null ? null : Date.now() + s.time_left * 1000;
         showTimer();
         document.getElementById("deckCount").textContent = s.deck_count;
@@ -474,6 +517,13 @@
         } else {
           toast(link);
         }
+      });
+      var soundBtn = document.getElementById("soundBtn");
+      soundBtn.textContent = muted ? "🔇" : "🔊";
+      soundBtn.addEventListener("click", function () {
+        muted = !muted;
+        soundBtn.textContent = muted ? "🔇" : "🔊";
+        try { localStorage.setItem("durakMuted", muted ? "1" : "0"); } catch (e) {}
       });
       document.getElementById("modeBtn").addEventListener("click", function () { sendAction("mode"); });
       document.getElementById("startBtn").addEventListener("click", function () { sendAction("start"); });
