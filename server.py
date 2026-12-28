@@ -2,7 +2,7 @@ import asyncio
 import random
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Set
 
 from fastapi import FastAPI, Query, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, HTMLResponse, Response
@@ -30,7 +30,7 @@ def can_beat(attack: dict, defense: dict, trump: str) -> bool:
     return defense["suit"] == trump and attack["suit"] != trump
 
 
-@dataclass
+@dataclass(eq=False)
 class PlayerSlot:
     player_id: str
     name: str
@@ -46,78 +46,172 @@ class Room:
     trump_suit: str = ""
     table: List[dict] = field(default_factory=list)
     attacker_idx: int = 0
+    defender_idx: int = 1
+    passed: Set[int] = field(default_factory=set)
     started: bool = False
-    winner: Optional[str] = None
+    over: bool = False
+    throw_all: bool = True
+    loser: Optional[PlayerSlot] = None
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+
+    def next_active(self, idx: int) -> int:
+        n = len(self.players)
+        for step in range(1, n + 1):
+            if self.players[(idx + step) % n].hand:
+                return (idx + step) % n
+        return idx
 
     def start_game(self) -> None:
         self.deck = make_deck()
-        self.trump_suit = self.deck[0]["suit"] if self.deck else "♠"
-        self.table = []
-        self.winner = None
-        self.attacker_idx = 0
-        self.started = len(self.players) == 2
+        self.trump_suit = self.deck[0]["suit"]
+        self.table, self.passed = [], set()
+        self.started, self.over, self.loser = True, False, None
         for p in self.players:
             p.hand = []
-        self.draw_cards()
+        for p in self.players:
+            while len(p.hand) < 6 and self.deck:
+                p.hand.append(self.deck.pop())
         # первым ходит игрок с младшим козырем
         trumps = [(card_val(c), i) for i, p in enumerate(self.players)
                   for c in p.hand if c["suit"] == self.trump_suit]
-        if trumps:
-            self.attacker_idx = min(trumps)[1]
+        self.attacker_idx = min(trumps)[1] if trumps else 0
+        self.defender_idx = self.next_active(self.attacker_idx)
+
+    def reset(self) -> None:
+        self.started, self.over, self.loser = False, False, None
+        self.deck, self.table, self.passed, self.trump_suit = [], [], set(), ""
+        for p in self.players:
+            p.hand = []
+
+    def can_throw(self, idx: int, card: dict) -> bool:
+        if idx == self.defender_idx or len(self.table) >= 6:
+            return False
+        if sum(x["defense"] is None for x in self.table) >= len(self.players[self.defender_idx].hand):
+            return False
+        if not self.table:
+            return idx == self.attacker_idx
+        # "с двух сторон": только соседи защищающегося
+        if not self.throw_all and idx not in (self.attacker_idx, self.next_active(self.defender_idx)):
+            return False
+        ranks = {c["rank"] for x in self.table for c in (x["attack"], x["defense"]) if c}
+        return card["rank"] in ranks
 
     def can_play(self, idx: int, card: dict) -> bool:
-        if not self.started or self.winner:
+        if not self.started or self.over:
             return False
-        if idx == self.attacker_idx:
-            defender = self.players[1 - idx]
-            if len(self.table) >= 6 or sum(x["defense"] is None for x in self.table) >= len(defender.hand):
-                return False
-            ranks = {c["rank"] for x in self.table for c in (x["attack"], x["defense"]) if c}
-            return not self.table or card["rank"] in ranks
+        if idx != self.defender_idx:
+            return self.can_throw(idx, card)
         target = next((x for x in self.table if x["defense"] is None), None)
         return bool(target) and can_beat(target["attack"], card, self.trump_suit)
 
-    def draw_cards(self) -> None:
-        if len(self.players) < 2:
-            return
-        order = [self.attacker_idx, 1 - self.attacker_idx]
-        for idx in order:
-            p = self.players[idx]
-            while len(p.hand) < 6 and self.deck:
-                p.hand.append(self.deck.pop())
+    def all_beaten(self) -> bool:
+        return bool(self.table) and all(x["defense"] for x in self.table)
 
-    def check_winner(self) -> None:
-        if len(self.players) < 2 or self.deck:
+    def waiting_for(self) -> Set[int]:
+        """Кто ещё должен нажать «Бито»."""
+        if len(self.table) >= 6 or not self.players[self.defender_idx].hand:
+            return set()
+        return {
+            i for i, p in enumerate(self.players)
+            if i != self.defender_idx and i not in self.passed and p.hand
+            and (i == self.attacker_idx or any(self.can_throw(i, c) for c in p.hand))
+        }
+
+    def end_round(self, taken: bool) -> None:
+        n, d = len(self.players), self.defender_idx
+        if taken:
+            for pair in self.table:
+                self.players[d].hand += [c for c in (pair["attack"], pair["defense"]) if c]
+        self.table, self.passed = [], set()
+        order = [(self.attacker_idx + k) % n for k in range(n)]
+        for i in [i for i in order if i != d] + [d]:
+            while len(self.players[i].hand) < 6 and self.deck:
+                self.players[i].hand.append(self.deck.pop())
+        alive = [p for p in self.players if p.hand]
+        if not self.deck and len(alive) <= 1:
+            self.over = True
+            self.loser = alive[0] if alive else None
             return
-        p0, p1 = self.players[0], self.players[1]
-        if not p0.hand and not p1.hand:
-            self.winner = "Ничья"
-        elif not p0.hand:
-            self.winner = p0.name
-        elif not p1.hand:
-            self.winner = p1.name
+        self.attacker_idx = d if not taken and self.players[d].hand else self.next_active(d)
+        self.defender_idx = self.next_active(self.attacker_idx)
+
+    def act(self, idx: int, payload: dict) -> Optional[str]:
+        action = payload.get("action")
+        if action == "mode":
+            if idx == 0 and (not self.started or self.over):
+                self.throw_all = not self.throw_all
+            return None
+        if action == "start":
+            if not self.started and idx == 0 and len(self.players) >= 2:
+                self.start_game()
+            return None
+        if action == "restart":
+            if self.started and (self.over or any(p.ws is None for p in self.players)):
+                self.players = [p for p in self.players if p.ws is not None]
+                if len(self.players) >= 2:
+                    self.start_game()
+                else:
+                    self.reset()
+            return None
+        if not self.started or self.over:
+            return None
+        if action == "play":
+            i = payload.get("card_idx")
+            hand = self.players[idx].hand
+            if not isinstance(i, int) or not 0 <= i < len(hand):
+                return None
+            if not self.can_play(idx, hand[i]):
+                return "Этой картой сейчас ходить нельзя"
+            card = hand.pop(i)
+            if idx == self.defender_idx:
+                next(x for x in self.table if x["defense"] is None)["defense"] = card
+            else:
+                self.table.append({"attack": card, "defense": None})
+            self.passed = set()
+        elif action == "bito":
+            if idx == self.defender_idx or not self.all_beaten():
+                return None
+            self.passed.add(idx)
+        elif action == "take":
+            if idx == self.defender_idx and any(x["defense"] is None for x in self.table):
+                self.end_round(taken=True)
+            return None
+        if self.all_beaten() and not self.waiting_for():
+            self.end_round(taken=False)
+        return None
 
     def state_for(self, idx: int) -> dict:
-        opp = self.players[1 - idx] if len(self.players) == 2 else None
         me = self.players[idx]
         # по мастям и по старшинству, козыри справа
         me.hand.sort(key=lambda c: (c["suit"] == self.trump_suit, SUITS.index(c["suit"]), card_val(c)))
+        live = self.started and not self.over
         return {
             "room_id": self.room_id,
             "started": self.started,
+            "over": self.over,
+            "throw_all": self.throw_all,
+            "can_mode": idx == 0 and (not self.started or self.over),
+            "loser_name": self.loser.name if self.loser else None,
+            "i_lost": self.loser is me,
             "deck_count": len(self.deck),
             "trump_suit": self.trump_suit,
+            "trump_card": self.deck[0] if self.deck else None,
             "table": self.table,
             "my_hand": me.hand,
             "playable": [self.can_play(idx, c) for c in me.hand],
-            "trump_card": self.deck[0] if self.deck else None,
-            "opp_name": opp.name if opp else "Должник",
-            "opp_count": len(opp.hand) if opp else 0,
-            "is_attacker": self.started and idx == self.attacker_idx and not self.winner,
-            "winner": self.winner,
-            "result": (None if not self.winner else "draw" if self.winner == "Ничья"
-                       else "win" if not me.hand else "lose"),
+            "players": [{
+                "name": p.name,
+                "count": len(p.hand),
+                "me": i == idx,
+                "online": p.ws is not None,
+                "role": ("attacker" if i == self.attacker_idx else
+                         "defender" if i == self.defender_idx else "") if live else "",
+            } for i, p in enumerate(self.players)],
+            "is_attacker": live and idx == self.attacker_idx,
+            "is_defender": live and idx == self.defender_idx,
+            "can_start": not self.started and idx == 0 and len(self.players) >= 2,
+            "can_pass": live and self.all_beaten() and idx in self.waiting_for(),
+            "can_restart": self.started and (self.over or any(p.ws is None for p in self.players)),
         }
 
 
@@ -166,111 +260,42 @@ async def ws_endpoint(
         rooms[code] = room
 
     async with room.lock:
-        slot_idx = next((i for i, p in enumerate(room.players) if p.player_id == player_id), -1)
-        if slot_idx == -1:
-            if len(room.players) >= 2:
-                await websocket.send_json({"type": "error", "message": "В деле уже 2 участника"})
+        me = next((p for p in room.players if p.player_id == player_id), None)
+        if me is None:
+            busy = "Игра уже идёт" if room.started and not room.over else (
+                "За столом уже 6 игроков" if len(room.players) >= 6 else None)
+            if busy:
+                await websocket.send_json({"type": "error", "message": busy})
                 await websocket.close(code=1008)
                 return
-            room.players.append(PlayerSlot(player_id=player_id, name=name[:24] or "Взыскатель", ws=websocket))
-            slot_idx = len(room.players) - 1
-        else:
-            room.players[slot_idx].ws = websocket
-            if name:
-                room.players[slot_idx].name = name[:24]
-
-        if len(room.players) == 2 and not room.started:
-            room.start_game()
-
+            me = PlayerSlot(player_id=player_id, name=name[:24] or "Взыскатель")
+            room.players.append(me)
+        me.ws = websocket
+        if name:
+            me.name = name[:24]
         await broadcast(room)
 
     try:
         while True:
             payload = await websocket.receive_json()
-            action = payload.get("action")
-
             async with room.lock:
-                if len(room.players) < 2 or not room.started:
+                if me not in room.players:
                     continue
-
-                defender_idx = 1 - room.attacker_idx
-                attacker = room.players[room.attacker_idx]
-                defender = room.players[defender_idx]
-
-                if action == "restart":
-                    if not room.winner:
-                        continue
-                    room.start_game()
+                error = room.act(room.players.index(me), payload)
+                if error:
+                    await websocket.send_json({"type": "error", "message": error})
+                else:
                     await broadcast(room)
-                    continue
-
-                if room.winner:
-                    continue
-
-                if action == "play":
-                    card_idx = payload.get("card_idx")
-                    if not isinstance(card_idx, int):
-                        continue
-
-                    if slot_idx == room.attacker_idx:
-                        if card_idx < 0 or card_idx >= len(attacker.hand):
-                            continue
-                        if len(room.table) >= 6:
-                            continue
-                        if sum(x["defense"] is None for x in room.table) >= len(defender.hand):
-                            await websocket.send_json({"type": "error", "message": "У соперника не хватит карт"})
-                            continue
-                        card = attacker.hand[card_idx]
-                        ranks_on_table = {
-                            x["attack"]["rank"] for x in room.table
-                        } | {
-                            x["defense"]["rank"] for x in room.table if x.get("defense")
-                        }
-                        if room.table and card["rank"] not in ranks_on_table:
-                            await websocket.send_json({"type": "error", "message": "Можно подкинуть только карту такого же ранга"})
-                            continue
-                        attacker.hand.pop(card_idx)
-                        room.table.append({"attack": card, "defense": None})
-                        await broadcast(room)
-
-                    elif slot_idx == defender_idx:
-                        if card_idx < 0 or card_idx >= len(defender.hand):
-                            continue
-                        target = next((x for x in room.table if x.get("defense") is None), None)
-                        if not target:
-                            continue
-                        card = defender.hand[card_idx]
-                        if not can_beat(target["attack"], card, room.trump_suit):
-                            await websocket.send_json({"type": "error", "message": "Эта карта не перекроет атаку"})
-                            continue
-                        defender.hand.pop(card_idx)
-                        target["defense"] = card
-                        await broadcast(room)
-
-                elif action == "bito":
-                    if slot_idx == room.attacker_idx and room.table and all(x.get("defense") for x in room.table):
-                        room.table = []
-                        room.draw_cards()
-                        room.attacker_idx = defender_idx
-                        room.check_winner()
-                        await broadcast(room)
-
-                elif action == "take":
-                    if slot_idx == defender_idx and any(x.get("defense") is None for x in room.table):
-                        for pair in room.table:
-                            defender.hand.append(pair["attack"])
-                            if pair.get("defense"):
-                                defender.hand.append(pair["defense"])
-                        room.table = []
-                        room.draw_cards()
-                        room.check_winner()
-                        await broadcast(room)
 
     except WebSocketDisconnect:
         async with room.lock:
-            if 0 <= slot_idx < len(room.players) and room.players[slot_idx].ws is websocket:
-                room.players[slot_idx].ws = None
+            if me.ws is websocket:
+                me.ws = None
+                # до начала игры вышедший освобождает место
+                if not room.started and me in room.players:
+                    room.players.remove(me)
             if all(p.ws is None for p in room.players):
-                rooms.pop(code, None)
+                if rooms.get(code) is room:
+                    rooms.pop(code)
             else:
                 await broadcast(room)

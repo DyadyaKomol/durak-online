@@ -103,6 +103,12 @@
     .hand { justify-content: safe center; }
     #trumpCard { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; }
     #trumpCard:empty { display: none; }
+    .players { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; padding: 8px; font-size: 12px; }
+    .player { background: rgba(255,255,255,0.1); padding: 4px 10px; border-radius: 999px; border: 2px solid transparent; }
+    .player.attacker { border-color: #ef4444; }
+    .player.defender { border-color: #3b82f6; }
+    .player.me { font-weight: 800; }
+    .player.offline { opacity: 0.45; }
     .card.red { color: #dc2626; }
     .card.def { position: absolute; top: 14px; left: 10px; z-index: 2; }
     .controls { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
@@ -144,7 +150,6 @@
     <div class="top-bar">
       <div class="top-left">
         <button id="backBtn" type="button" class="secondary small">← Назад</button>
-        <span class="badge"><span id="oppName">Должник</span>: <b id="oppCount">0</b></span>
         <span class="badge">Дело: <b id="roomLabel"></b></span>
         <span class="badge">Колода: <b id="deckCount">0</b> · Козырь: <b id="trumpLabel">-</b></span>
       </div>
@@ -153,11 +158,15 @@
       </div>
     </div>
 
+    <div id="players" class="players"></div>
+
     <div class="table-area">
-      <div id="statusText" class="badge">Ожидаем второго участника...</div>
+      <div id="statusText" class="badge">Ожидаем игроков...</div>
       <div id="trumpCard"></div>
       <div id="pairs" class="pairs"></div>
       <div class="controls">
+        <button id="modeBtn" type="button" class="secondary"></button>
+        <button id="startBtn" type="button" class="hidden">Начать игру</button>
         <button id="bitoBtn" type="button" class="hidden">Бита</button>
         <button id="takeBtn" type="button" class="secondary hidden">Забрать</button>
         <button id="restartBtn" type="button" class="hidden">Новая игра</button>
@@ -269,7 +278,7 @@
           lobbyEl.classList.add("hidden");
           gameEl.classList.remove("hidden");
           document.getElementById("roomLabel").textContent = roomId;
-          document.getElementById("statusText").textContent = "Ожидаем второго участника...";
+          document.getElementById("statusText").textContent = "Ожидаем игроков...";
         };
         ws.onmessage = function (e) {
           if (sock !== ws) return;
@@ -305,35 +314,48 @@
       }
 
       function render(s) {
-        document.getElementById("oppName").textContent = s.opp_name;
-        document.getElementById("oppCount").textContent = s.opp_count;
         document.getElementById("deckCount").textContent = s.deck_count;
         document.getElementById("trumpLabel").textContent = s.trump_suit || "-";
 
+        var playersEl = document.getElementById("players");
+        playersEl.innerHTML = "";
+        var attacker = "", defender = "";
+        s.players.forEach(function (p) {
+          if (p.role === "attacker") attacker = p.name;
+          if (p.role === "defender") defender = p.name;
+          var el = document.createElement("span");
+          el.className = "player " + p.role + (p.me ? " me" : "") + (p.online ? "" : " offline");
+          var icon = p.role === "attacker" ? "⚔️ " : p.role === "defender" ? "🛡 " : "";
+          el.textContent = icon + p.name + (p.me ? " (вы)" : "") +
+            (s.started ? ": " + (p.count || (s.deck_count ? 0 : "вышел ✅")) : "") +
+            (p.online ? "" : " · не в сети");
+          playersEl.appendChild(el);
+        });
+
         var statusEl = document.getElementById("statusText");
-        var bitoBtn = document.getElementById("bitoBtn");
-        var takeBtn = document.getElementById("takeBtn");
-        var restartBtn = document.getElementById("restartBtn");
+        function show(id, on) { document.getElementById(id).classList.toggle("hidden", !on); }
+        var modeBtn = document.getElementById("modeBtn");
+        modeBtn.textContent = "Подкидывают: " + (s.throw_all ? "все" : "с двух сторон");
+        modeBtn.disabled = !s.can_mode;
+        show("startBtn", s.can_start);
+        show("bitoBtn", s.can_pass);
+        show("takeBtn", s.is_defender && s.table.some(function (x) { return !x.defense; }));
+        show("restartBtn", s.can_restart);
 
-        bitoBtn.classList.add("hidden");
-        takeBtn.classList.add("hidden");
-        restartBtn.classList.add("hidden");
-
-        if (s.winner) {
-          statusEl.textContent = { win: "🏆 Вы победили!", lose: "🃏 Вы дурак!", draw: "🤝 Ничья" }[s.result];
-          restartBtn.classList.remove("hidden");
+        if (s.over) {
+          statusEl.textContent = s.i_lost ? "🃏 Вы дурак!" :
+            s.loser_name ? "🏆 Дурак: " + s.loser_name : "🤝 Ничья";
         } else if (!s.started) {
-          statusEl.textContent = "Ждём второго участника · Дело: " + s.room_id;
-        } else if (s.is_attacker) {
-          statusEl.textContent = "Твой ход (атакуй / подкидывай)";
-          if (s.table.length > 0 && s.table.every(function (x) { return x.defense; })) {
-            bitoBtn.classList.remove("hidden");
-          }
+          statusEl.textContent = s.players.length < 2 ? "Ждём игроков · Дело: " + s.room_id :
+            s.can_start ? "Игроков: " + s.players.length + " из 6" : "Ждём, пока создатель начнёт игру";
+        } else if (s.is_defender) {
+          statusEl.textContent = "Ваша защита";
+        } else if (s.is_attacker && !s.table.length) {
+          statusEl.textContent = "Ваш ход";
+        } else if (s.playable.indexOf(true) >= 0) {
+          statusEl.textContent = "Можно подкинуть";
         } else {
-          statusEl.textContent = "Твоя защита (бей карту)";
-          if (s.table.some(function (x) { return !x.defense; })) {
-            takeBtn.classList.remove("hidden");
-          }
+          statusEl.textContent = attacker + " ⚔️ " + defender;
         }
 
         var pairsEl = document.getElementById("pairs");
@@ -381,6 +403,8 @@
           toast(link);
         }
       });
+      document.getElementById("modeBtn").addEventListener("click", function () { sendAction("mode"); });
+      document.getElementById("startBtn").addEventListener("click", function () { sendAction("start"); });
       document.getElementById("bitoBtn").addEventListener("click", function () { sendAction("bito"); });
       document.getElementById("takeBtn").addEventListener("click", function () { sendAction("take"); });
       document.getElementById("restartBtn").addEventListener("click", function () { sendAction("restart"); });
