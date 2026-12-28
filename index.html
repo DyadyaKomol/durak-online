@@ -135,6 +135,35 @@
       z-index: 50;
       pointer-events: none;
     }
+    /* стол отдела взыскания: бордовое сукно, латунный кант */
+    .players { flex-wrap: nowrap; align-items: flex-start; justify-content: space-around; gap: 2px; padding: 8px 4px 0; }
+    .seat { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; flex: 0 1 84px; }
+    .avatar { width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; font-size: 19px; font-weight: 800; background: #3b1c22; border: 3px solid #6b5a33; position: relative; }
+    .attacker .avatar { border-color: #ef4444; }
+    .defender .avatar { border-color: #60a5fa; }
+    .mark { position: absolute; right: -9px; bottom: -5px; font-size: 14px; }
+    .seat-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
+    .backs { display: flex; align-items: center; height: 22px; font-size: 12px; font-weight: 800; }
+    .back, .deck-back { background: repeating-linear-gradient(45deg, #7f1d1d 0 3px, #b45309 3px 5px); border: 1.5px solid #f5e6c4; border-radius: 3px; }
+    .back { width: 13px; height: 19px; margin-right: -8px; }
+    .backs b { margin-left: 13px; }
+    .offline { opacity: 0.45; }
+    .table-area { position: relative; margin: 8px; border: 3px solid #6b5a33; border-radius: 28px; background: radial-gradient(ellipse at center, #5c1a22, #2a0d12); min-height: 0; }
+    #trumpCard { position: absolute; left: 8px; top: 8px; width: 92px; height: 100px; display: block; }
+    #trumpCard .card { position: absolute; left: 20px; top: 2px; width: 52px; height: 76px; font-size: 14px; padding: 4px; transform: rotate(90deg); }
+    #trumpCard .card .suit { font-size: 24px; }
+    .deck-back { position: absolute; left: 2px; top: 2px; width: 50px; height: 74px; display: grid; place-items: center; font-size: 17px; font-weight: 800; box-shadow: 2px 2px 0 #f5e6c4; }
+    #statusText { margin-top: 76px; }
+    .card { position: relative; width: 72px; height: 104px; font-size: 20px; box-shadow: 0 3px 8px rgba(0,0,0,0.45); }
+    .card .suit { align-self: center; font-size: 40px; line-height: 1; }
+    .card .corner { align-self: flex-start; line-height: 1; }
+    .pair { width: 84px; height: 124px; }
+    .card.def { top: 20px; left: 12px; }
+    .hand { padding: 16px 10px calc(14px + env(safe-area-inset-bottom, 0px)); gap: 0; min-height: 138px; flex-shrink: 0; }
+    .hand .card { margin-right: 4px; }
+    .hand.tight .card { margin-right: -30px; }
+    .hand.tight .card:last-child { margin-right: 0; }
+    .hand .card.can { transform: translateY(-10px); }
   </style>
 </head>
 <body>
@@ -316,11 +345,12 @@
         var el = document.createElement("div");
         var isRed = card.suit === "♥" || card.suit === "♦";
         el.className = "card" + (isRed ? " red" : "") + (extraClass ? " " + extraClass : "");
-        el.innerHTML = "<div>" + card.rank + card.suit + "</div><div style='text-align:right'>" + card.suit + "</div>";
+        el.innerHTML = "<div class='corner'>" + card.rank + "<br>" + card.suit + "</div><div class='suit'>" + card.suit + "</div>";
         var img = document.createElement("img");
         img.src = "/photos/" + card.rank;
         img.alt = "";
         img.onerror = function () { img.remove(); };
+        img.onload = function () { el.lastChild.style.display = "none"; };
         el.insertBefore(img, el.lastChild);
         return el;
       }
@@ -334,16 +364,35 @@
         var playersEl = document.getElementById("players");
         playersEl.innerHTML = "";
         var attacker = "", defender = "";
+        // соперники по кругу, начиная со следующего после меня
+        var mine = s.players.findIndex(function (p) { return p.me; });
+        var others = s.players.slice(mine + 1).concat(s.players.slice(0, mine));
         s.players.forEach(function (p) {
           if (p.role === "attacker") attacker = p.name;
           if (p.role === "defender") defender = p.name;
-          var el = document.createElement("span");
-          el.className = "player " + p.role + (p.me ? " me" : "") + (p.online ? "" : " offline");
-          var icon = p.role === "attacker" ? "⚔️ " : p.role === "defender" ? "🛡 " : "";
-          el.textContent = icon + p.name + (p.me ? " (вы)" : "") +
-            (s.started ? ": " + (p.count || (s.deck_count ? 0 : "вышел ✅")) : "") +
-            (p.online ? "" : " · не в сети");
-          playersEl.appendChild(el);
+        });
+        function add(parent, cls, text) {
+          var el = document.createElement("div");
+          el.className = cls;
+          el.textContent = text || "";
+          parent.appendChild(el);
+          return el;
+        }
+        others.forEach(function (p, i) {
+          var seat = add(playersEl, "seat " + p.role + (p.online ? "" : " offline"));
+          seat.style.marginTop = Math.abs(i - (others.length - 1) / 2) * 12 + "px";
+          var avatar = add(seat, "avatar", Array.from(p.name)[0].toUpperCase());
+          if (p.role) add(avatar, "mark", p.role === "attacker" ? "⚔️" : "🛡");
+          add(seat, "seat-name", p.name);
+          var backs = add(seat, "backs");
+          if (!p.online) backs.textContent = "не в сети";
+          else if (s.started && !p.count && !s.deck_count) backs.textContent = "вышел ✅";
+          else if (s.started) {
+            for (var k = 0; k < Math.min(p.count, 4); k++) add(backs, "back");
+            var num = document.createElement("b");
+            num.textContent = p.count;
+            backs.appendChild(num);
+          }
         });
 
         var statusEl = document.getElementById("statusText");
@@ -390,8 +439,11 @@
         var trumpEl = document.getElementById("trumpCard");
         trumpEl.innerHTML = "";
         if (s.trump_card) {
-          trumpEl.appendChild(document.createTextNode("Козырь под колодой"));
           trumpEl.appendChild(makeCard(s.trump_card, ""));
+          var deck = document.createElement("div");
+          deck.className = "deck-back";
+          deck.textContent = s.deck_count;
+          trumpEl.appendChild(deck);
         }
 
         var handEl = document.getElementById("hand");
@@ -401,6 +453,7 @@
           el.addEventListener("click", function () { sendAction("play", { card_idx: idx }); });
           handEl.appendChild(el);
         });
+        handEl.classList.toggle("tight", s.my_hand.length * 76 > handEl.clientWidth - 20);
       }
 
       document.getElementById("joinBtn").addEventListener("click", function () { joinRoom(roomInput.value); });
