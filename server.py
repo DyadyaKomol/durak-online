@@ -325,10 +325,12 @@ async def index() -> HTMLResponse:
 @app.get("/photos/{rank}")
 async def photo(rank: str):
     if rank in RANKS:
-        for ext in ("jpg", "jpeg", "png"):
-            path = Path(__file__).with_name("photos") / f"{rank}.{ext}"
-            if path.is_file():
-                return FileResponse(path)
+        root = Path(__file__).parent
+        for folder in (root / "photos", root):
+            for ext in ("jpg", "jpeg", "png"):
+                path = folder / f"{rank}.{ext}"
+                if path.is_file():
+                    return FileResponse(path)
     return Response(status_code=404)
 
 
