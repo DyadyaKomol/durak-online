@@ -389,7 +389,7 @@ async def ws_endpoint(
                 else:
                     await broadcast(room)
 
-    except WebSocketDisconnect:
+    except (WebSocketDisconnect, RuntimeError):  # RuntimeError: связь уже оборвалась при отправке
         async with room.lock:
             if me.ws is websocket:
                 me.ws = None
