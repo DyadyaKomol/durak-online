@@ -54,6 +54,7 @@ class Room:
     over: bool = False
     throw_all: bool = True
     taking: bool = False
+    transfer: bool = False
     deadline: Optional[float] = None
     timer_key: Optional[tuple] = None
     timer: Optional[asyncio.Task] = None
@@ -102,6 +103,16 @@ class Room:
         ranks = {c["rank"] for x in self.table for c in (x["attack"], x["defense"]) if c}
         return card["rank"] in ranks
 
+    def can_transfer(self, idx: int, card: dict) -> bool:
+        if not (self.transfer and self.started and not self.over and not self.taking):
+            return False
+        if idx != self.defender_idx or not self.table or any(x["defense"] for x in self.table):
+            return False
+        if card["rank"] != self.table[0]["attack"]["rank"] or len(self.table) >= 6:
+            return False
+        # следующему должно хватить карт, чтобы отбить всё
+        return len(self.players[self.next_active(idx)].hand) > len(self.table)
+
     def can_play(self, idx: int, card: dict) -> bool:
         if not self.started or self.over:
             return False
@@ -109,6 +120,8 @@ class Room:
             return self.can_throw(idx, card)
         if self.taking:
             return False
+        if self.can_transfer(idx, card):
+            return True
         target = next((x for x in self.table if x["defense"] is None), None)
         return bool(target) and can_beat(target["attack"], card, self.trump_suit)
 
@@ -149,6 +162,10 @@ class Room:
             if idx == 0 and (not self.started or self.over):
                 self.throw_all = not self.throw_all
             return None
+        if action == "transfer_mode":
+            if idx == 0 and (not self.started or self.over):
+                self.transfer = not self.transfer
+            return None
         if action == "start":
             if not self.started and idx == 0 and len(self.players) >= 2:
                 self.start_game()
@@ -170,8 +187,14 @@ class Room:
                 return None
             if not self.can_play(idx, hand[i]):
                 return "Этой картой сейчас ходить нельзя"
+            target = next((x for x in self.table if x["defense"] is None), None)
+            passing = self.can_transfer(idx, hand[i]) and (
+                bool(payload.get("transfer")) or not can_beat(target["attack"], hand[i], self.trump_suit))
             card = hand.pop(i)
-            if idx == self.defender_idx:
+            if passing:
+                self.table.append({"attack": card, "defense": None})
+                self.attacker_idx, self.defender_idx = idx, self.next_active(idx)
+            elif idx == self.defender_idx:
                 next(x for x in self.table if x["defense"] is None)["defense"] = card
             else:
                 self.table.append({"attack": card, "defense": None})
@@ -220,6 +243,10 @@ class Room:
             "started": self.started,
             "over": self.over,
             "throw_all": self.throw_all,
+            "transfer": self.transfer,
+            # карты, которыми можно и отбиться, и перевести: нужен выбор
+            "either": [bool(self.can_transfer(idx, c) and can_beat(self.table[0]["attack"], c, self.trump_suit))
+                       for c in me.hand],
             "can_mode": idx == 0 and (not self.started or self.over),
             "loser_name": self.loser.name if self.loser else None,
             "i_lost": self.loser is me,

@@ -198,6 +198,8 @@
       <div id="pairs" class="pairs"></div>
       <div class="controls">
         <button id="modeBtn" type="button" class="secondary"></button>
+        <button id="transferModeBtn" type="button" class="secondary"></button>
+        <button id="transferBtn" type="button" class="secondary hidden">Перевести</button>
         <button id="startBtn" type="button" class="hidden">Начать игру</button>
         <button id="bitoBtn" type="button" class="hidden">Бита</button>
         <button id="takeBtn" type="button" class="secondary hidden">Забрать</button>
@@ -234,6 +236,7 @@
         return id;
       }
       var retryTimer = null;
+      var passArmed = false;
       var audio = null, wasMyTurn = false, onTable = 0, wasOver = false, muted = false;
       try { muted = localStorage.getItem("durakMuted") === "1"; } catch (e) {}
       // браузер разрешает звук только после касания
@@ -443,6 +446,14 @@
         var modeBtn = document.getElementById("modeBtn");
         modeBtn.textContent = "Подкидывают: " + (s.throw_all ? "все" : "с двух сторон");
         modeBtn.disabled = !s.can_mode;
+        var transferModeBtn = document.getElementById("transferModeBtn");
+        transferModeBtn.textContent = s.transfer ? "Переводной" : "Подкидной";
+        transferModeBtn.disabled = !s.can_mode;
+        show("modeBtn", !s.started || s.over);
+        show("transferModeBtn", !s.started || s.over);
+        passArmed = false;
+        document.getElementById("transferBtn").textContent = "Перевести";
+        show("transferBtn", s.either.indexOf(true) >= 0);
         show("startBtn", s.can_start);
         show("bitoBtn", s.can_pass);
         show("takeBtn", s.is_defender && !s.taking && s.table.some(function (x) { return !x.defense; }));
@@ -493,7 +504,7 @@
         handEl.innerHTML = "";
         s.my_hand.forEach(function (c, idx) {
           var el = makeCard(c, s.playable[idx] ? "can" : "dim");
-          el.addEventListener("click", function () { sendAction("play", { card_idx: idx }); });
+          el.addEventListener("click", function () { sendAction("play", { card_idx: idx, transfer: passArmed }); });
           handEl.appendChild(el);
         });
         handEl.classList.toggle("tight", s.my_hand.length * 76 > handEl.clientWidth - 20);
@@ -524,6 +535,11 @@
         muted = !muted;
         soundBtn.textContent = muted ? "🔇" : "🔊";
         try { localStorage.setItem("durakMuted", muted ? "1" : "0"); } catch (e) {}
+      });
+      document.getElementById("transferModeBtn").addEventListener("click", function () { sendAction("transfer_mode"); });
+      document.getElementById("transferBtn").addEventListener("click", function () {
+        passArmed = !passArmed;
+        this.textContent = passArmed ? "Нажмите на карту ↓" : "Перевести";
       });
       document.getElementById("modeBtn").addEventListener("click", function () { sendAction("mode"); });
       document.getElementById("startBtn").addEventListener("click", function () { sendAction("start"); });
