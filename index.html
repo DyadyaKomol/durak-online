@@ -213,6 +213,34 @@
     .deck-back { color: #fff3c4; text-shadow: 0 0 4px #000, 0 0 4px #000; }
     #phrases { background: #121114; border-color: #b8902f; }
     .bubble { background: #f6e6b0; }
+    /* по размеру экрана */
+    :root { --app-h: var(--tg-viewport-stable-height, 100dvh); --cw: min(18vw, 10vh, 72px); --ch: calc(var(--cw) * 1.45); }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; overscroll-behavior: none; position: fixed; }
+    *, *::before, *::after { box-sizing: border-box; }
+    button { touch-action: manipulation; }
+    input { font-size: 16px !important; }
+    .screen:not(.hidden) { display: flex; flex-direction: column; width: 100%; max-width: 100vw; height: var(--app-h); min-height: 0; overflow: hidden; }
+    .lobby:not(.hidden) { overflow-y: auto; }
+    .top-bar { flex-shrink: 0; flex-wrap: wrap; gap: 4px; padding: 4px 6px; }
+    .top-left, .top-right { display: flex; flex-wrap: wrap; gap: 4px; }
+    .top-bar .badge, .top-bar button { font-size: 12px; padding: 5px 8px; margin: 0; }
+    .players { flex-shrink: 0; overflow: hidden; padding-top: 6px; }
+    .table-area { flex: 1 1 0; min-height: 0; min-width: 0; overflow-x: hidden; overflow-y: auto; margin: 4px 6px; justify-content: safe center; }
+    .controls { flex-wrap: wrap; justify-content: center; gap: 6px; }
+    .controls button { margin: 0; }
+    .card { width: var(--cw); height: var(--ch); font-size: calc(var(--cw) * 0.28); padding: calc(var(--cw) * 0.08); }
+    .card .suit { font-size: calc(var(--cw) * 0.52); }
+    .card img { height: 42%; }
+    .pairs { gap: 6px; flex-wrap: wrap; justify-content: center; max-width: 100%; }
+    .pair { width: calc(var(--cw) + 12px); height: calc(var(--ch) + 18px); }
+    .card.def { top: 16px; left: 10px; }
+    .hand { flex-shrink: 0; width: 100%; max-width: 100vw; min-height: calc(var(--ch) + 28px); overflow-x: auto; overflow-y: hidden; padding-top: 14px; padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
+    .hand .card { flex-shrink: 0; }
+    .hand.tight .card { margin-right: calc(var(--cw) * -0.4); }
+    #trumpCard { width: calc(var(--cw) + 30px); height: calc(var(--ch) + 14px); top: 6px; margin-top: 0; }
+    #trumpCard .card { width: var(--cw); height: var(--ch); left: 26px; top: 4px; }
+    .deck-back { width: var(--cw); height: var(--ch); top: 4px; }
+    #statusText { margin-top: calc(var(--ch) * 0.6); max-width: 70%; text-align: center; }
   </style>
 </head>
 <body>
@@ -604,7 +632,7 @@
           el.addEventListener("click", function () { sendAction("play", { card_idx: idx, transfer: passArmed }); });
           handEl.appendChild(el);
         });
-        handEl.classList.toggle("tight", s.my_hand.length * 76 > handEl.clientWidth - 20);
+        handEl.classList.toggle("tight", s.my_hand.length * (Math.min(innerWidth * 0.18, innerHeight * 0.1, 72) + 4) > handEl.clientWidth - 20);
       }
 
       document.getElementById("joinBtn").addEventListener("click", function () { joinRoom(roomInput.value); });
