@@ -168,16 +168,70 @@
     #phrases { position: fixed; top: 56px; right: 8px; left: 8px; z-index: 40; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; padding: 10px; background: #1f1215; border: 2px solid #6b5a33; border-radius: 14px; }
     #bubbles { position: fixed; top: 38%; left: 0; right: 0; z-index: 45; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
     .bubble { background: #fff; color: #111; padding: 8px 14px; border-radius: 18px; font-weight: 700; font-size: 16px; }
+    /* синий стиль */
+    html, body, .screen { background: #4a6d94; }
+    .lobby { justify-content: flex-start; gap: 10px; overflow-y: auto; padding: 0 0 16px; }
+    .lobby > * { flex-shrink: 0; }
+    .profile { display: flex; align-items: center; gap: 12px; width: 100%; box-sizing: border-box; padding: 14px; background: #f7f7f7; }
+    .profile input { flex: 1; min-width: 0; margin: 0; background: #fff; color: #222; border: 1px solid #ccc; text-transform: none; }
+    .avatar, .profile .avatar { flex-shrink: 0; width: 50px; height: 50px; border-radius: 9px; background: #00503c; color: #fff; display: grid; place-items: center; font-size: 24px; font-weight: 800; }
+    button.tile { display: flex; flex-direction: column; align-items: center; gap: 4px; background: #5a7da3; color: #fff; border: 1px solid rgba(255,255,255,0.5); border-radius: 10px; font-size: 17px; margin: 0; padding: 14px; }
+    .tile b { font-size: 26px; }
+    .wide, .join, .tiles, #rules { width: calc(100% - 24px); max-width: 420px; box-sizing: border-box; }
+    .join { display: flex; gap: 8px; }
+    .join input { flex: 1; min-width: 0; margin: 0; }
+    .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    #rules { line-height: 1.5; color: #fff; }
+    .top-bar { background: rgba(0,0,0,0.18); }
+    .table-area { border: 0; border-radius: 0; margin: 0; background: transparent; }
+    #trumpCard { width: 118px; height: 132px; top: 50%; margin-top: -66px; left: 0; }
+    #trumpCard .card { left: 32px; top: 10px; width: 68px; height: 98px; }
+    .deck-back { width: 68px; height: 98px; top: 10px; font-size: 24px; }
+    #statusText { margin-top: 0; }
+    .ready-mark { position: absolute; top: -12px; right: -10px; font-size: 20px; }
+    .hand { background: #f7f7f7; border-radius: 12px 12px 0 0; }
+    #startBtn { background: #fff; color: #d11f1f; font-size: 24px; font-weight: 800; padding: 12px 36px; }
+    /* чёрный с золотом */
+    html, body, .screen { background: radial-gradient(ellipse at top, #24201a, #08080a 70%) #08080a; color: #f3e6c4; }
+    h2 { font-family: Georgia, "Times New Roman", serif; letter-spacing: 1px; background: linear-gradient(#fbe9a6, #c99a2e); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    button, button.secondary, button.tile { background: #141316; color: #f0d68a; border: 1px solid #b8902f; }
+    #joinBtn, #startBtn, #bitoBtn, #restartBtn, #randomBtn { background: linear-gradient(160deg, #fbe9a6, #d4a93c 55%, #a87b1f); color: #1a1305; border: 0; box-shadow: 0 4px 14px rgba(212,169,60,0.35); }
+    button:disabled { opacity: 0.55; }
+    input, .profile input { background: #0f0e11; color: #f3e6c4; border: 1px solid #8a6d28; }
+    .profile { background: #121114; border-bottom: 1px solid #b8902f; }
+    .avatar, .profile .avatar { background: linear-gradient(160deg, #2b2620, #0d0c0e); color: #f0d68a; border: 2px solid #b8902f; }
+    .attacker .avatar { border-color: #e5484d; }
+    .defender .avatar { border-color: #5aa9ff; }
+    #rules { color: #f3e6c4; }
+    .top-bar { background: #0b0b0d; border-bottom: 1px solid #6e5720; }
+    .badge, .player { background: #17151a; color: #f3e6c4; border: 1px solid #6e5720; }
+    .table-area { background: radial-gradient(ellipse at center, #1d3b2f, #0a1511 75%); border: 2px solid #b8902f; border-radius: 26px; margin: 8px; box-shadow: inset 0 0 40px rgba(0,0,0,0.7); }
+    .card { background: #fffaf0; border: 1.5px solid #c9a24a; }
+    .hand { background: #0d0c0f; border-top: 1px solid #b8902f; }
+    .hand .card.can { box-shadow: 0 0 0 3px #f0c94a, 0 0 14px rgba(240,201,74,0.6); }
+    .back, .deck-back { background: repeating-linear-gradient(45deg, #121114 0 4px, #b8902f 4px 5px); border-color: #e6c665; }
+    .deck-back { color: #fff3c4; text-shadow: 0 0 4px #000, 0 0 4px #000; }
+    #phrases { background: #121114; border-color: #b8902f; }
+    .bubble { background: #f6e6b0; }
   </style>
 </head>
 <body>
   <div id="lobby" class="screen lobby">
-    <div class="stamp">Отдел взыскания · Дело №833</div>
-    <h2>🃏 Дурак: Взыскание</h2>
-    <input id="nameInput" placeholder="Ваше имя" maxlength="24" style="text-transform:none" />
-    <input id="roomInput" placeholder="Код дела (напр. A123)" maxlength="8" />
-    <button id="joinBtn" type="button">Открыть дело</button>
-    <button id="randomBtn" type="button" class="secondary">Случайное дело</button>
+    <div class="profile">
+      <div class="avatar" id="myAvatar">🃏</div>
+      <input id="nameInput" placeholder="Ваше имя" maxlength="24" />
+    </div>
+    <h2>Дурак: Взыскание</h2>
+    <button id="randomBtn" type="button" class="tile wide"><b>▶</b>Создать игру</button>
+    <div class="join">
+      <input id="roomInput" placeholder="Код стола" maxlength="8" />
+      <button id="joinBtn" type="button" class="tile">Войти</button>
+    </div>
+    <div class="tiles">
+      <button id="rulesBtn" type="button" class="tile"><b>?</b>Правила</button>
+      <button id="inviteBtn" type="button" class="tile"><b>➦</b>Поделиться</button>
+    </div>
+    <p id="rules" class="hidden">От 2 до 6 игроков, 36 карт. Первым ходит младший козырь. Отбивайтесь старшей картой той же масти или козырем. Кто последним остался с картами, тот дурак.</p>
   </div>
 
   <div id="game" class="screen hidden">
@@ -462,6 +516,7 @@
           var seat = add(playersEl, "seat " + p.role + (p.online ? "" : " offline"));
           seat.style.marginTop = Math.abs(i - (others.length - 1) / 2) * 12 + "px";
           var avatar = add(seat, "avatar", Array.from(p.name)[0].toUpperCase());
+          if (p.ready) add(avatar, "ready-mark", "✅");
           if (p.role) add(avatar, "mark", p.role === "attacker" ? "⚔️" : "🛡");
           add(seat, "seat-name", p.name);
           var backs = add(seat, "backs");
@@ -494,7 +549,9 @@
           .sort(function (x, y) { return y[1] - x[1]; })
           .map(function (x) { return x[0] + ": " + x[1]; }).join("\n");
         show("score", s.score.length > 0 && (!s.started || s.over));
-        show("startBtn", s.can_start);
+        var self = s.players.find(function (p) { return p.me; });
+        document.getElementById("startBtn").textContent = self.ready ? "Не готов" : "Готов";
+        show("startBtn", !s.started);
         show("bitoBtn", s.can_pass);
         show("takeBtn", s.is_defender && !s.taking && s.table.some(function (x) { return !x.defense; }));
         show("restartBtn", s.can_restart);
@@ -506,7 +563,7 @@
             s.loser_name ? "🏆 Дурак: " + s.loser_name : "🤝 Ничья";
         } else if (!s.started) {
           statusEl.textContent = s.players.length < 2 ? "Ждём игроков · Дело: " + s.room_id :
-            s.can_start ? "Игроков: " + s.players.length + " из 6" : "Ждём, пока создатель начнёт игру";
+            "Нажмите «Готов» · игроков " + s.players.length + " из 6";
         } else if (s.taking) {
           statusEl.textContent = s.is_defender ? "Вы забираете, соперники докидывают" :
             defender + " забирает" + (s.playable.indexOf(true) >= 0 ? ": можно докинуть" : "");
@@ -581,8 +638,17 @@
         passArmed = !passArmed;
         this.textContent = passArmed ? "Нажмите на карту ↓" : "Перевести";
       });
+      document.getElementById("rulesBtn").addEventListener("click", function () { document.getElementById("rules").classList.toggle("hidden"); });
+      document.getElementById("inviteBtn").addEventListener("click", function () {
+        var url = "https://t.me/share/url?url=" + encodeURIComponent(BOT_LINK) + "&text=" + encodeURIComponent("Сыграем в дурака?");
+        if (tg && tg.initData) tg.openTelegramLink(url);
+        else window.open(url, "_blank");
+      });
+      function myLetter() { document.getElementById("myAvatar").textContent = Array.from(nameInput.value.trim() || "🃏")[0].toUpperCase(); }
+      nameInput.addEventListener("input", myLetter);
+      myLetter();
       document.getElementById("modeBtn").addEventListener("click", function () { sendAction("mode"); });
-      document.getElementById("startBtn").addEventListener("click", function () { sendAction("start"); });
+      document.getElementById("startBtn").addEventListener("click", function () { sendAction("ready"); });
       document.getElementById("bitoBtn").addEventListener("click", function () { sendAction("bito"); });
       document.getElementById("takeBtn").addEventListener("click", function () { sendAction("take"); });
       document.getElementById("restartBtn").addEventListener("click", function () { sendAction("restart"); });

@@ -40,6 +40,7 @@ class PlayerSlot:
     name: str
     ws: Optional[WebSocket] = None
     said_at: float = 0
+    ready: bool = False
     hand: List[dict] = field(default_factory=list)
 
 
@@ -172,6 +173,15 @@ class Room:
             if idx == 0 and (not self.started or self.over):
                 self.transfer = not self.transfer
             return None
+        if action == "ready":
+            if not self.started:
+                me = self.players[idx]
+                me.ready = not me.ready
+                if len(self.players) >= 2 and all(p.ready for p in self.players):
+                    for p in self.players:
+                        p.ready = False
+                    self.start_game()
+            return None
         if action == "start":
             if not self.started and idx == 0 and len(self.players) >= 2:
                 self.start_game()
@@ -267,6 +277,7 @@ class Room:
                 "name": p.name,
                 "count": len(p.hand),
                 "me": i == idx,
+                "ready": p.ready,
                 "online": p.ws is not None,
                 "role": ("attacker" if i == self.attacker_idx else
                          "defender" if i == self.defender_idx else "") if live else "",
