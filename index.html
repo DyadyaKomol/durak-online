@@ -174,7 +174,11 @@
       var tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
       if (tg) {
         try { tg.ready(); tg.expand(); } catch (e) {}
+        try { tg.disableVerticalSwipes(); } catch (e) {}
       }
+
+      // Впишите адрес бота, например "https://t.me/my_durak_bot"
+      var BOT_LINK = "https://t.me/DurakKOnlinee_Bot";
 
       var playerId = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.id)
         ? String(tg.initDataUnsafe.user.id)
@@ -230,7 +234,7 @@
       }
 
       function joinRoom(roomId) {
-        roomId = String(roomId || "").trim().toUpperCase();
+        roomId = String(roomId || "").trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "").slice(0, 8);
         if (!roomId) {
           toast("Введите код дела");
           return;
@@ -365,6 +369,12 @@
       document.getElementById("backBtn").addEventListener("click", showLobby);
       document.getElementById("shareBtn").addEventListener("click", function () {
         var link = location.origin + location.pathname + "?room=" + encodeURIComponent(currentRoom);
+        if (tg && tg.initData && BOT_LINK) {
+          var invite = BOT_LINK + "?startapp=" + encodeURIComponent(currentRoom);
+          tg.openTelegramLink("https://t.me/share/url?url=" + encodeURIComponent(invite) +
+            "&text=" + encodeURIComponent("Сыграем в дурака?"));
+          return;
+        }
         if (navigator.clipboard && navigator.clipboard.writeText) {
           navigator.clipboard.writeText(link).then(function () { toast("Ссылка скопирована"); });
         } else {
