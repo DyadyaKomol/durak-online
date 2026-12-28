@@ -109,6 +109,7 @@
     .player.defender { border-color: #3b82f6; }
     .player.me { font-weight: 800; }
     .player.offline { opacity: 0.45; }
+    #timer.urgent { background: #ef4444; font-weight: 800; }
     .card.red { color: #dc2626; }
     .card.def { position: absolute; top: 14px; left: 10px; z-index: 2; }
     .controls { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
@@ -162,6 +163,7 @@
 
     <div class="table-area">
       <div id="statusText" class="badge">Ожидаем игроков...</div>
+      <div id="timer" class="badge hidden"></div>
       <div id="trumpCard"></div>
       <div id="pairs" class="pairs"></div>
       <div class="controls">
@@ -202,6 +204,16 @@
         return id;
       }
       var retryTimer = null;
+      var turnEnd = null;
+      setInterval(showTimer, 250);
+      function showTimer() {
+        var el = document.getElementById("timer");
+        el.classList.toggle("hidden", turnEnd === null);
+        if (turnEnd === null) return;
+        var left = Math.max(0, Math.ceil((turnEnd - Date.now()) / 1000));
+        el.textContent = "⏱ " + left;
+        el.classList.toggle("urgent", left <= 10);
+      }
       var playerName = (tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.first_name)
         ? tg.initDataUnsafe.user.first_name
         : "Взыскатель";
@@ -314,6 +326,8 @@
       }
 
       function render(s) {
+        turnEnd = s.time_left === null ? null : Date.now() + s.time_left * 1000;
+        showTimer();
         document.getElementById("deckCount").textContent = s.deck_count;
         document.getElementById("trumpLabel").textContent = s.trump_suit || "-";
 

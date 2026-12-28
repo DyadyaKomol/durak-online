@@ -1,5 +1,6 @@
 import asyncio
 import random
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional, Set
@@ -11,6 +12,7 @@ app = FastAPI(title="Durak Online")
 
 SUITS = ["♠", "♥", "♦", "♣"]
 RANKS = ["6", "7", "8", "9", "10", "J", "Q", "K", "A"]
+TURN_SECONDS = 30
 RANK_VAL = {r: i for i, r in enumerate(RANKS)}
 
 
@@ -52,6 +54,9 @@ class Room:
     over: bool = False
     throw_all: bool = True
     taking: bool = False
+    deadline: Optional[float] = None
+    timer_key: Optional[tuple] = None
+    timer: Optional[asyncio.Task] = None
     loser: Optional[PlayerSlot] = None
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
 
@@ -186,6 +191,25 @@ class Room:
             self.end_round(taken=False)
         return None
 
+    def turn_key(self) -> Optional[tuple]:
+        """Меняется после каждого хода; None, когда таймер не нужен."""
+        if not self.started or self.over:
+            return None
+        return (self.attacker_idx, self.defender_idx, self.taking, len(self.passed), len(self.deck),
+                len(self.table), sum(bool(x["defense"]) for x in self.table),
+                tuple(len(p.hand) for p in self.players))
+
+    def timeout(self) -> None:
+        if not self.table:
+            # первый ход: кладём самую младшую карту, козырь в последнюю очередь
+            hand = self.players[self.attacker_idx].hand
+            i = min(range(len(hand)), key=lambda k: (hand[k]["suit"] == self.trump_suit, card_val(hand[k])))
+            self.act(self.attacker_idx, {"action": "play", "card_idx": i})
+        elif self.taking or self.all_beaten():
+            self.end_round(taken=self.taking)
+        else:
+            self.act(self.defender_idx, {"action": "take"})
+
     def state_for(self, idx: int) -> dict:
         me = self.players[idx]
         # по мастям и по старшинству, козыри справа
@@ -217,6 +241,7 @@ class Room:
             "is_defender": live and idx == self.defender_idx,
             "can_start": not self.started and idx == 0 and len(self.players) >= 2,
             "taking": self.taking,
+            "time_left": max(0, self.deadline - time.monotonic()) if live and self.deadline else None,
             "can_pass": live and (self.taking or self.all_beaten()) and idx in self.waiting_for(),
             "can_restart": self.started and (self.over or any(p.ws is None for p in self.players)),
         }
@@ -225,7 +250,29 @@ class Room:
 rooms: Dict[str, Room] = {}
 
 
+def arm_timer(room: Room) -> None:
+    key = room.turn_key()
+    if key == room.timer_key:
+        return
+    if room.timer and room.timer is not asyncio.current_task():
+        room.timer.cancel()
+    room.timer_key, room.timer, room.deadline = key, None, None
+    if key:
+        room.deadline = time.monotonic() + TURN_SECONDS
+        room.timer = asyncio.create_task(expire(room, key))
+
+
+async def expire(room: Room, key: tuple) -> None:
+    await asyncio.sleep(TURN_SECONDS)
+    async with room.lock:
+        if room.timer_key != key or rooms.get(room.room_id) is not room:
+            return
+        room.timeout()
+        await broadcast(room)
+
+
 async def broadcast(room: Room) -> None:
+    arm_timer(room)
     for idx, p in enumerate(room.players):
         if p.ws is None:
             continue
