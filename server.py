@@ -13,6 +13,8 @@ app = FastAPI(title="Durak Online")
 SUITS = ["♠", "♥", "♦", "♣"]
 RANKS = ["6", "7", "8", "9", "10", "J", "Q", "K", "A"]
 TURN_SECONDS = 30
+PHRASES = ["😂", "😎", "😡", "😭", "🔥", "👏", "Ходи быстрее!", "Ну ты даёшь!",
+           "Держи погоны!", "Это всё, что есть?", "Красиво!", "Ой-ой..."]
 RANK_VAL = {r: i for i, r in enumerate(RANKS)}
 
 
@@ -37,6 +39,7 @@ class PlayerSlot:
     player_id: str
     name: str
     ws: Optional[WebSocket] = None
+    said_at: float = 0
     hand: List[dict] = field(default_factory=list)
 
 
@@ -365,6 +368,18 @@ async def ws_endpoint(
             payload = await websocket.receive_json()
             async with room.lock:
                 if me not in room.players:
+                    continue
+                if payload.get("action") == "say":
+                    n = payload.get("phrase")
+                    # не чаще раза в 2 секунды, только из списка
+                    if isinstance(n, int) and 0 <= n < len(PHRASES) and time.monotonic() - me.said_at >= 2:
+                        me.said_at = time.monotonic()
+                        for p in room.players:
+                            if p.ws:
+                                try:
+                                    await p.ws.send_json({"type": "say", "name": me.name, "text": PHRASES[n]})
+                                except Exception:
+                                    p.ws = None
                     continue
                 error = room.act(room.players.index(me), payload)
                 if error:

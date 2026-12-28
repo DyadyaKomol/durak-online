@@ -165,6 +165,9 @@
     .hand.tight .card:last-child { margin-right: 0; }
     .hand .card.can { transform: translateY(-10px); }
     #score { text-align: center; font-size: 13px; line-height: 1.6; white-space: pre-line; }
+    #phrases { position: fixed; top: 56px; right: 8px; left: 8px; z-index: 40; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; padding: 10px; background: #1f1215; border: 2px solid #6b5a33; border-radius: 14px; }
+    #bubbles { position: fixed; top: 38%; left: 0; right: 0; z-index: 45; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
+    .bubble { background: #fff; color: #111; padding: 8px 14px; border-radius: 18px; font-weight: 700; font-size: 16px; }
   </style>
 </head>
 <body>
@@ -185,6 +188,7 @@
         <span class="badge">Колода: <b id="deckCount">0</b> · Козырь: <b id="trumpLabel">-</b></span>
       </div>
       <div class="top-right">
+        <button id="sayBtn" type="button" class="secondary small">💬</button>
         <button id="soundBtn" type="button" class="secondary small">🔊</button>
         <button id="shareBtn" type="button" class="secondary small">Поделиться</button>
       </div>
@@ -212,6 +216,8 @@
     <div id="hand" class="hand"></div>
   </div>
 
+  <div id="phrases" class="hidden"></div>
+  <div id="bubbles"></div>
   <div id="toast" class="toast hidden"></div>
 
   <script>
@@ -326,6 +332,7 @@
         document.getElementById("pairs").innerHTML = "";
         document.getElementById("hand").innerHTML = "";
         gameEl.classList.add("hidden");
+        phrasesEl.classList.add("hidden");
         lobbyEl.classList.remove("hidden");
         toast("Вы вышли в лобби");
       }
@@ -373,6 +380,7 @@
           var msg = JSON.parse(e.data);
           if (msg.type === "error") { toast(msg.message); return; }
           if (msg.type === "state") render(msg.data);
+          if (msg.type === "say") bubble(msg.name + ": " + msg.text);
         };
         ws.onclose = function (e) {
           if (sock !== ws || manualClose) return;
@@ -381,6 +389,30 @@
           retryTimer = setTimeout(function () { joinRoom(roomId); }, 2000);
         };
       }
+
+      function bubble(text) {
+        var el = document.createElement("div");
+        el.className = "bubble";
+        el.textContent = text;
+        document.getElementById("bubbles").appendChild(el);
+        setTimeout(function () { el.remove(); }, 3000);
+      }
+
+      var phrasesEl = document.getElementById("phrases");
+      // тот же порядок, что и PHRASES в server.py
+      ["😂", "😎", "😡", "😭", "🔥", "👏", "Ходи быстрее!", "Ну ты даёшь!",
+       "Держи погоны!", "Это всё, что есть?", "Красиво!", "Ой-ой..."].forEach(function (text, n) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = "secondary small";
+        b.textContent = text;
+        b.addEventListener("click", function () {
+          sendAction("say", { phrase: n });
+          phrasesEl.classList.add("hidden");
+        });
+        phrasesEl.appendChild(b);
+      });
+      document.getElementById("sayBtn").addEventListener("click", function () { phrasesEl.classList.toggle("hidden"); });
 
       function sendAction(action, extra) {
         if (ws && ws.readyState === WebSocket.OPEN) {
