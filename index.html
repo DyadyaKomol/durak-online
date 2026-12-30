@@ -195,7 +195,7 @@
     html, body, .screen { background: radial-gradient(ellipse at top, #24201a, #08080a 70%) #08080a; color: #f3e6c4; }
     h2 { font-family: Georgia, "Times New Roman", serif; letter-spacing: 1px; background: linear-gradient(#fbe9a6, #c99a2e); -webkit-background-clip: text; background-clip: text; color: transparent; }
     button, button.secondary, button.tile { background: #141316; color: #f0d68a; border: 1px solid #b8902f; }
-    #joinBtn, #startBtn, #bitoBtn, #restartBtn, #randomBtn { background: linear-gradient(160deg, #fbe9a6, #d4a93c 55%, #a87b1f); color: #1a1305; border: 0; box-shadow: 0 4px 14px rgba(212,169,60,0.35); }
+    #quickBtn, #joinBtn, #startBtn, #bitoBtn, #restartBtn, #quickBtnX { background: linear-gradient(160deg, #fbe9a6, #d4a93c 55%, #a87b1f); color: #1a1305; border: 0; box-shadow: 0 4px 14px rgba(212,169,60,0.35); }
     button:disabled { opacity: 0.55; }
     input, .profile input { background: #0f0e11; color: #f3e6c4; border: 1px solid #8a6d28; }
     .profile { background: #121114; border-bottom: 1px solid #b8902f; }
@@ -256,6 +256,7 @@
       <input id="nameInput" placeholder="Ваше имя" maxlength="24" />
     </div>
     <h2>Дурак: Взыскание</h2>
+    <button id="quickBtn" type="button" class="tile wide"><b>⚡</b>Быстрая игра</button>
     <button id="randomBtn" type="button" class="tile wide"><b>▶</b>Создать игру</button>
     <div class="join">
       <input id="roomInput" placeholder="Код стола" maxlength="8" />
@@ -671,6 +672,12 @@
       document.getElementById("transferBtn").addEventListener("click", function () {
         passArmed = !passArmed;
         this.textContent = passArmed ? "Нажмите на карту ↓" : "Перевести";
+      });
+      document.getElementById("quickBtn").addEventListener("click", function () {
+        fetch("/quick", { cache: "no-store" })
+          .then(function (r) { return r.json(); })
+          .then(function (d) { joinRoom(d.code); })
+          .catch(function () { toast("Не получилось, попробуйте ещё раз"); });
       });
       document.getElementById("rulesBtn").addEventListener("click", function () { document.getElementById("rules").classList.toggle("hidden"); });
       document.getElementById("inviteBtn").addEventListener("click", function () {

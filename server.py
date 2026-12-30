@@ -333,6 +333,19 @@ async def index() -> HTMLResponse:
     return HTMLResponse(html_path.read_text(encoding="utf-8"))
 
 
+quick_code = ""
+
+
+@app.get("/quick")
+async def quick():
+    """Код открытого стола: всех подряд сажаем за один, пока партия не началась."""
+    global quick_code
+    room = rooms.get(quick_code)
+    if not quick_code or (room and (room.started or len(room.players) >= 6)):
+        quick_code = "".join(random.choices("ABCDEFGHJKLMNPQRSTUVWXYZ23456789", k=6))
+    return {"code": quick_code}
+
+
 @app.get("/photos/{rank}")
 async def photo(rank: str):
     if rank in RANKS:
