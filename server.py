@@ -47,6 +47,7 @@ class PlayerSlot:
 @dataclass
 class Room:
     room_id: str
+    password: str = ""
     players: List[PlayerSlot] = field(default_factory=list)
     deck: List[dict] = field(default_factory=list)
     trump_suit: str = ""
@@ -340,10 +341,20 @@ quick_code = ""
 async def quick():
     """Код открытого стола: всех подряд сажаем за один, пока партия не началась."""
     global quick_code
+    free = [r for r in rooms.values() if r.players and not r.password and not r.started and len(r.players) < 6]
+    if free:
+        return {"code": max(free, key=lambda r: len(r.players)).room_id}
     room = rooms.get(quick_code)
     if not quick_code or (room and (room.started or len(room.players) >= 6)):
         quick_code = "".join(random.choices("ABCDEFGHJKLMNPQRSTUVWXYZ23456789", k=6))
     return {"code": quick_code}
+
+
+@app.get("/tables")
+async def tables():
+    """Столы, где партия ещё не началась и есть места."""
+    return [{"code": r.room_id, "host": r.players[0].name, "players": len(r.players), "locked": bool(r.password)}
+            for r in list(rooms.values()) if r.players and not r.started and len(r.players) < 6][:50]
 
 
 @app.get("/photos/{rank}")
@@ -364,6 +375,7 @@ async def ws_endpoint(
     room_id: str,
     player_id: str = Query("anon"),
     name: str = Query("Взыскатель"),
+    pw: str = Query(""),
 ) -> None:
     await websocket.accept()
     code = room_id.strip().upper()[:8] or "MAIN"
@@ -378,8 +390,12 @@ async def ws_endpoint(
         if me is None:
             busy = "Игра уже идёт" if room.started and not room.over else (
                 "За столом уже 6 игроков" if len(room.players) >= 6 else None)
+            if not room.players:
+                room.password = pw[:20]  # пароль задаёт тот, кто открыл стол
+            elif room.password and pw[:20] != room.password:
+                busy = "Нужен верный пароль"
             if busy:
-                await websocket.send_json({"type": "error", "message": busy})
+                await websocket.send_json({"type": "error", "message": busy, "fatal": True})
                 await websocket.close(code=1008)
                 return
             me = PlayerSlot(player_id=player_id, name=name[:24] or "Взыскатель")

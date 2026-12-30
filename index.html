@@ -247,6 +247,14 @@
     .lobby .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .lobby .tiles button.tile { width: 100%; min-width: 0; max-width: none; margin: 0; }
     .lobby button.wide { margin: 0; width: calc(100% - 24px); max-width: 420px; }
+    .lobby:not(.hidden) { height: calc(var(--app-h) - 62px); }
+    #nav { position: fixed; bottom: 0; left: 0; right: 0; height: 62px; display: grid; grid-template-columns: repeat(3, 1fr); background: #0b0b0d; border-top: 1px solid #b8902f; }
+    #nav button { width: auto; max-width: none; margin: 0; padding: 4px; border: 0; border-radius: 0; font-size: 12px; background: transparent; }
+    #nav button.active { background: #2a2314; }
+    body.playing #nav { display: none; }
+    #tables:not(.hidden) { display: flex; flex-direction: column; gap: 8px; width: calc(100% - 24px); max-width: 420px; }
+    #tables button { width: 100%; max-width: none; margin: 0; padding: 14px; text-align: left; }
+    .lobby.listing > :not(.profile):not(#tables) { display: none; }
   </style>
 </head>
 <body>
@@ -262,12 +270,20 @@
       <input id="roomInput" placeholder="Код стола" maxlength="8" />
       <button id="joinBtn" type="button" class="tile">Войти</button>
     </div>
+    <div class="join"><input id="passInput" placeholder="Пароль (для закрытого стола)" maxlength="20" autocomplete="off" /></div>
     <div class="tiles">
       <button id="rulesBtn" type="button" class="tile"><b>?</b>Правила</button>
       <button id="inviteBtn" type="button" class="tile"><b>➦</b>Поделиться</button>
     </div>
+    <div id="tables" class="hidden"></div>
     <p id="rules" class="hidden">От 2 до 6 игроков, 36 карт. Первым ходит младший козырь. Отбивайтесь старшей картой той же масти или козырем. Кто последним остался с картами, тот дурак.</p>
   </div>
+
+  <nav id="nav">
+    <button type="button" data-tab="home">♣<br>Главная</button>
+    <button type="button" data-tab="open">♥<br>Открытые</button>
+    <button type="button" data-tab="private">♠<br>Приватные</button>
+  </nav>
 
   <div id="game" class="screen hidden">
     <div class="top-bar">
@@ -423,6 +439,7 @@
         gameEl.classList.add("hidden");
         phrasesEl.classList.add("hidden");
         lobbyEl.classList.remove("hidden");
+        document.body.classList.remove("playing");
         toast("Вы вышли в лобби");
       }
 
@@ -454,12 +471,14 @@
         var proto = location.protocol === "https:" ? "wss" : "ws";
         var url = proto + "://" + location.host + "/ws/" + encodeURIComponent(roomId) +
           "?player_id=" + encodeURIComponent(playerId) +
-          "&name=" + encodeURIComponent(playerName);
+          "&name=" + encodeURIComponent(playerName) +
+          "&pw=" + encodeURIComponent(document.getElementById("passInput").value.trim());
 
         ws = new WebSocket(url);
         var sock = ws;
         ws.onopen = function () {
           lobbyEl.classList.add("hidden");
+          document.body.classList.add("playing");
           gameEl.classList.remove("hidden");
           document.getElementById("roomLabel").textContent = roomId;
           document.getElementById("statusText").textContent = "Ожидаем игроков...";
@@ -467,7 +486,11 @@
         ws.onmessage = function (e) {
           if (sock !== ws) return;
           var msg = JSON.parse(e.data);
-          if (msg.type === "error") { toast(msg.message); return; }
+          if (msg.type === "error") {
+            if (msg.fatal) { showLobby(); showTab("home"); roomInput.value = roomId; }
+            toast(msg.message);
+            return;
+          }
           if (msg.type === "state") render(msg.data);
           if (msg.type === "say") bubble(msg.name + ": " + msg.text);
         };
@@ -674,11 +697,50 @@
         this.textContent = passArmed ? "Нажмите на карту ↓" : "Перевести";
       });
       document.getElementById("quickBtn").addEventListener("click", function () {
+        document.getElementById("passInput").value = "";
         fetch("/quick", { cache: "no-store" })
           .then(function (r) { return r.json(); })
           .then(function (d) { joinRoom(d.code); })
           .catch(function () { toast("Не получилось, попробуйте ещё раз"); });
       });
+      var tab = "home";
+      var tablesEl = document.getElementById("tables");
+      function showTab(name) {
+        tab = name;
+        lobbyEl.classList.toggle("listing", name !== "home");
+        tablesEl.classList.toggle("hidden", name === "home");
+        document.querySelectorAll("#nav button").forEach(function (b) { b.classList.toggle("active", b.dataset.tab === name); });
+        tablesEl.textContent = name === "home" ? "" : "Загружаем...";
+        loadTables();
+      }
+      function loadTables() {
+        var shown = tab;
+        if (shown === "home" || document.body.classList.contains("playing")) return;
+        fetch("/tables", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (list) {
+          if (shown !== tab) return;
+          tablesEl.textContent = "";
+          list.filter(function (t) { return t.locked === (shown === "private"); }).forEach(function (t) {
+            var b = document.createElement("button");
+            b.type = "button";
+            b.textContent = (t.locked ? "🔒 " : "🃏 ") + "Стол " + t.host + " · " + t.players + "/6";
+            b.addEventListener("click", function () {
+              if (!t.locked) { joinRoom(t.code); return; }
+              showTab("home");
+              roomInput.value = t.code;
+              document.getElementById("passInput").value = "";
+              document.getElementById("passInput").focus();
+              toast("Введите пароль и нажмите «Войти»");
+            });
+            tablesEl.appendChild(b);
+          });
+          if (!tablesEl.children.length) tablesEl.textContent = "Пока нет столов";
+        }).catch(function () { tablesEl.textContent = "Не удалось загрузить"; });
+      }
+      setInterval(loadTables, 4000);
+      document.querySelectorAll("#nav button").forEach(function (b) {
+        b.addEventListener("click", function () { showTab(b.dataset.tab); });
+      });
+      showTab("home");
       document.getElementById("rulesBtn").addEventListener("click", function () { document.getElementById("rules").classList.toggle("hidden"); });
       document.getElementById("inviteBtn").addEventListener("click", function () {
         var url = "https://t.me/share/url?url=" + encodeURIComponent(BOT_LINK) + "&text=" + encodeURIComponent("Сыграем в дурака?");
